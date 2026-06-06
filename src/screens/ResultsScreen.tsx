@@ -1,10 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { GameState, PlayerResult, isConditionalWin } from "../types";
 import { Action } from "../game/gameReducer";
 import { computeResults } from "../game/winComputation";
 import { CARD_LABEL, TEAM_LABEL } from "../game/labels";
 import { Avatar } from "./Avatar";
 import { TeamEmblem } from "./Emblems";
+import { CoinFlip } from "./Coin";
+import { HoldButton } from "./HoldButton";
 
 interface Props {
   state: GameState;
@@ -17,6 +19,37 @@ export function ResultsScreen({ state, dispatch }: Props) {
   const jailed = state.players.find((p) => p.id === jailedId) ?? null;
   const byId = new Map(state.players.map((p) => [p.id, p]));
 
+  // Suspense: spin the coin for the jailed player first, then show full results.
+  const [stage, setStage] = useState<"flip" | "full">(jailed ? "flip" : "full");
+  const [landed, setLanded] = useState(false);
+
+  // ---- Coin-flip suspense reveal of the jailed player's agency ----
+  if (stage === "flip" && jailed) {
+    return (
+      <div className="col" style={{ flex: 1, justifyContent: "center", textAlign: "center" }}>
+        <div className="muted">انسجن</div>
+        <div className="jailed-wrap" style={{ alignSelf: "center" }}>
+          <Avatar name={jailed.name} size={84} />
+          <span className="stamp">مسجون</span>
+        </div>
+        <div className="huge">{jailed.name}</div>
+        <div className={`reveal-line ${landed ? "show" : ""}`}>
+          {landed ? `يشتغل لـ ${TEAM_LABEL[jailed.team]}` : "يشتغل لـ…"}
+        </div>
+        <div className="spacer" />
+        <div className="coin-flip-stage">
+          <CoinFlip team={jailed.team} size={210} onSettle={() => setLanded(true)} />
+        </div>
+        <div className="spacer" />
+        {landed ? (
+          <HoldButton onComplete={() => setStage("full")}>النتيجة الكاملة</HoldButton>
+        ) : (
+          <div className="note">…</div>
+        )}
+      </div>
+    );
+  }
+
   // Anonymous tally: who got how many votes (not who voted for whom).
   const counts = state.voteCounts ?? {};
   const tallyRows = state.players
@@ -27,7 +60,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
   const winners = round.results.filter((r) => r.won);
   const losers = round.results.filter((r) => !r.won);
 
-  // Only a conditional-win holder gets a "why" line; everyone else is just a name.
+  // Each player's row reveals their true agency coin in the same trailing spot.
   const Row = (r: PlayerResult) => {
     const p = byId.get(r.playerId)!;
     const conditional = isConditionalWin(p.card.type);
@@ -40,6 +73,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
           </div>
           {conditional && <div className="reason">{r.reason}</div>}
         </div>
+        <TeamEmblem team={p.team} size={32} />
       </div>
     );
   };
@@ -50,9 +84,12 @@ export function ResultsScreen({ state, dispatch }: Props) {
         {jailed ? (
           <>
             <div className="muted">انسجن</div>
-            <div className="jailed-wrap">
-              <Avatar name={jailed.name} size={84} />
-              <span className="stamp">مسجون</span>
+            <div className="row" style={{ alignItems: "center", justifyContent: "center", gap: 14 }}>
+              <div className="jailed-wrap">
+                <Avatar name={jailed.name} size={80} />
+                <span className="stamp">مسجون</span>
+              </div>
+              <TeamEmblem team={jailed.team} size={66} />
             </div>
             <div className="huge">{jailed.name}</div>
             <span className={`pill ${jailed.team === "loyalists" ? "loyal" : "agent"}`}>
@@ -74,7 +111,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
           </div>
         ) : (
           <div className="results-victory">
-            <TeamEmblem team={round.winningTeam} size={58} />
+            <TeamEmblem team={round.winningTeam} size={64} />
             <div className="big">فازت {TEAM_LABEL[round.winningTeam]} 🏆</div>
           </div>
         )}
