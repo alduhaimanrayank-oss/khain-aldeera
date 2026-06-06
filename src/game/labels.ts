@@ -41,6 +41,15 @@ export const PUBLIC_LABEL: Record<PublicCardKind, string> = {
   eteraf: "اعتراف",
 };
 
+/** A small glyph the table sees next to each public operation. */
+export const PUBLIC_ICON: Record<PublicCardKind, string> = {
+  telegram: "📨",
+  sayda: "🪤",
+  khasmain: "⚔️",
+  sudfa: "👁️",
+  eteraf: "🗣️",
+};
+
 /** Two-way result for صدفة حِرجة based on the two teams involved. */
 export function sudfaResult(a: Team, b: Team): string {
   if (a === "loyalists" && b === "loyalists") return "اثنينكم جماعة";

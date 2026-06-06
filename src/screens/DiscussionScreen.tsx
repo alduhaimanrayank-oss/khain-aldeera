@@ -1,6 +1,6 @@
 import { GameState } from "../types";
 import { Action } from "../game/gameReducer";
-import { PUBLIC_LABEL } from "../game/labels";
+import { PUBLIC_LABEL, PUBLIC_ICON } from "../game/labels";
 import { publicKind } from "../types";
 import { HoldButton } from "./HoldButton";
 import { Avatar } from "./Avatar";
@@ -28,6 +28,7 @@ export function DiscussionScreen({ state, dispatch }: Props) {
               <Avatar name={p.name} size={34} />
               <span className="name">{p.name}</span>
               <span className={`pill ${kind === "telegram" ? "neutral" : ""}`}>
+                <span className="pill-icon" aria-hidden="true">{PUBLIC_ICON[kind]}</span>
                 {PUBLIC_LABEL[kind]}
               </span>
             </div>

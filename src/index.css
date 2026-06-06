@@ -386,3 +386,4 @@ body {
 .choice{display:flex;flex-direction:column;align-items:center;gap:6px;}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 6px;font-weight:600;}
+.pill-icon{margin-inline-start:4px;font-size:.95em;line-height:1;}
