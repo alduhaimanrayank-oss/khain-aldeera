@@ -1,9 +1,10 @@
 import { GameState } from "../types";
 import { Action } from "../game/gameReducer";
-import { PUBLIC_LABEL, PUBLIC_ICON } from "../game/labels";
+import { PUBLIC_LABEL } from "../game/labels";
 import { publicKind } from "../types";
 import { HoldButton } from "./HoldButton";
 import { Avatar } from "./Avatar";
+import { OpIcon } from "./OpIcon";
 
 interface Props {
   state: GameState;
@@ -28,7 +29,7 @@ export function DiscussionScreen({ state, dispatch }: Props) {
               <Avatar name={p.name} size={34} />
               <span className="name">{p.name}</span>
               <span className={`pill ${kind === "telegram" ? "neutral" : ""}`}>
-                <span className="pill-icon" aria-hidden="true">{PUBLIC_ICON[kind]}</span>
+                <OpIcon kind={kind} size={16} />
                 {PUBLIC_LABEL[kind]}
               </span>
             </div>
