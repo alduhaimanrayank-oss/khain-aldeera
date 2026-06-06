@@ -253,10 +253,13 @@ function winningTeamFor(players, jailedId){
   return j.team==="agents" ? "loyalists" : "agents";
 }
 function computeResults(players, jailedId){
-  const winningTeam = winningTeamFor(players, jailedId);
+  const jailed = jailedId==null ? null : players.find(p=>p.id===jailedId);
+  const spoiled = jailed!=null && jailed.card.type==="intihari";
+  const winningTeam = spoiled ? "none" : winningTeamFor(players, jailedId);
   const nameOf = id => { const p = players.find(p=>p.id===id); return p ? p.name : ""; };
   const won = {}, reason = {};
   const ordReason = (p,w) => {
+    if (spoiled) return "خسرت: الانتحاري حرق الجولة على الكل";
     const team = TEAM_LABEL[p.team];
     const f = p.card.type==="munqalib" ? "خنت فريقك وصرت مع "+team+" — " : "";
     return f + (w ? "ربحت مع "+team : "خسرت مع "+team);
@@ -469,7 +472,7 @@ function privateCard(p){
     case "shakhsana":return `<div class="big">شخصنة</div><div class="note">فوز مشروط: حقدت على <b>${esc(gName(c.targetId))}</b> وشخصنتها معه — ما تفوز إلا إذا انسجن.</div>${advice(`قل إنه جاك خبر إن ${esc(gName(c.targetId))} من العملاء.`)}`;
     case "habib":    return `<div class="big">غرام</div><div class="note">فوز مشروط: وقعت في حب <b>${esc(gName(c.belovedId))}</b> — ما تفوز إلا إذا هو فاز.</div>${advice(`افزع له وقل إن جاك خبر إن ${esc(gName(c.belovedId))} من الجماعة.`)}`;
     case "munqalib": return `<div class="big">خائن</div><div class="note">جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[c.flippedTo]} — تفوز إذا فاز فريقك الجديد.</div>`;
-    case "intihari": return `<div class="big">انتحاري</div><div class="note">فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت.</div>${advice("اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.")}`;
+    case "intihari": return `<div class="big">انتحاري</div><div class="note">فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.</div>${advice("اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.")}`;
     case "sayda":    return `<div class="big">صِيدَة</div><div class="note">صدت <b>${esc(gName(c.pair[0]))}</b> و <b>${esc(gName(c.pair[1]))}</b> واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.</div>`;
     case "khasmain": return `<div class="big">خصمين</div><div class="note"><b>${esc(gName(c.pair[0]))}</b> و <b>${esc(gName(c.pair[1]))}</b> ضد بعض — بس ما تدري مين مع أي فريق.</div>`;
   }
@@ -541,7 +544,7 @@ function resultsScreen(){
   const losersBlock  = losers.length  ? `<div class="col"><div class="big" style="color:#ef8276">الخسرانين</div>${losers.map(row).join("")}</div>` : "";
 
   return `<div class="col" style="flex:1">
-    <div class="card center col">${top}<div class="divider"></div><div class="results-victory">${teamEmblem(round.winningTeam,58)}<div class="big">فازت ${TEAM_LABEL[round.winningTeam]} 🏆</div></div></div>
+    <div class="card center col">${top}<div class="divider"></div>${round.winningTeam==="none" ? `<div class="results-victory spoiler"><div class="huge">🔥</div><div class="big">الانتحاري حرق الجولة</div><div class="note">ما فاز ولا فريق — بس هو اللي كسبها</div></div>` : `<div class="results-victory">${teamEmblem(round.winningTeam,58)}<div class="big">فازت ${TEAM_LABEL[round.winningTeam]} 🏆</div></div>`}</div>
     ${tallyCard}
     ${winnersBlock}
     ${losersBlock}

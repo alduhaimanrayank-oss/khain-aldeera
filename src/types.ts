@@ -169,7 +169,10 @@ export interface PlayerResult {
 
 export interface RoundResult {
   jailedId: PlayerId | null;
-  /** Team that wins the round outcome (drives ordinary players). */
-  winningTeam: WinningTeam;
+  /**
+   * Team that wins the round outcome (drives ordinary players).
+   * "none" = the jailed player was an انتحاري (spoiler): no team wins the round.
+   */
+  winningTeam: WinningTeam | "none";
   results: PlayerResult[];
 }

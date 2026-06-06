@@ -249,7 +249,8 @@ function renderPrivateCard(player: Player, nameOf: (id: PlayerId) => string) {
         <>
           <div className="big">انتحاري</div>
           <div className="note">
-            فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت.
+            فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة
+            على الفريقين وتكسبها لحالك.
           </div>
           <Advice text="اتهم أكثر من شخص بدون أي دليل وخلّك شبهة." />
         </>

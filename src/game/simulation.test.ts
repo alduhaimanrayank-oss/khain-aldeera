@@ -85,8 +85,11 @@ function assertConsistent(g: GameLog) {
 
   // winning team: الجماعة win iff an agent is jailed; tie → agents
   const wt = jailedId == null ? "agents" : teamOf(players, jailedId) === "agents" ? "loyalists" : "agents";
-  expect(round.winningTeam).toBe(wt);
-  expect(winningTeamFor(players, jailedId)).toBe(wt);
+  // انتحاري spoiler: if the jailed player is an انتحاري, no team wins the round.
+  const spoiled =
+    jailedId != null && players.find((p) => p.id === jailedId)!.card.type === "intihari";
+  expect(round.winningTeam).toBe(spoiled ? "none" : wt);
+  expect(winningTeamFor(players, jailedId)).toBe(wt); // pure team rule, unaffected by spoiler
 
   // every player has a result; winners + losers = n
   expect(round.results).toHaveLength(n);
@@ -104,7 +107,8 @@ function assertConsistent(g: GameLog) {
       if (beloved.card.type !== "habib") expect(won).toBe(wonMap.get(beloved.id)!);
     } else {
       // ordinary / team (incl. خائن with new team, خبر, sayda, khasmain, sudfa, eteraf)
-      expect(won).toBe(p.team === wt);
+      // In a spoiler round no team wins, so all ordinary players lose.
+      expect(won).toBe(!spoiled && p.team === wt);
     }
   }
 }

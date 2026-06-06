@@ -26,12 +26,17 @@ export function computeResults(
   players: Player[],
   jailedId: PlayerId | null,
 ): RoundResult {
-  const winningTeam = winningTeamFor(players, jailedId);
+  // انتحاري spoiler: if the jailed player is an انتحاري, NO team wins the round.
+  // Only the انتحاري (and anyone whose conditional card is satisfied) wins.
+  const jailed = jailedId == null ? null : players.find((p) => p.id === jailedId) ?? null;
+  const spoiled = jailed != null && jailed.card.type === "intihari";
+  const winningTeam: WinningTeam | "none" = spoiled ? "none" : winningTeamFor(players, jailedId);
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const won = new Map<PlayerId, boolean>();
   const reason = new Map<PlayerId, string>();
 
   const ordinaryReason = (p: Player, w: boolean): string => {
+    if (spoiled) return "خسرت: الانتحاري حرق الجولة على الكل";
     const team = TEAM_AR[p.team];
     const flipped = p.card.type === "munqalib" ? "خنت فريقك وصرت مع " + team + " — " : "";
     return flipped + (w ? `ربحت مع ${team}` : `خسرت مع ${team}`);

@@ -22,7 +22,9 @@ These were confirmed during design. Anything marked **(ASSUMPTION)** can be flip
 - Telegram subtype weights (decide WHICH special appears when telegrams are few): خبر 35 · شخصنة 21.5 ·
   غرام 21.5 · خائن 12 · انتحاري 10.
 - **scapegoat = انتحاري (confirmed).** The انتحاري wins by getting *himself* jailed — i.e. he willingly
-  takes the blame.
+  takes the blame. **It is a SPOILER:** when the انتحاري is the jailed player, NO team wins the round
+  (`winningTeam = "none"`). Only the انتحاري wins — plus any conditional card whose own condition is
+  met (a حبيب in love with him, or a شخصنة that targeted him). Every ordinary/team player loses.
 - **المنقلب reveal sequencing:** a player first sees their **original** team in كشف الفرق, then the
   **المنقلب** card in العمليات is the moment they *experience* the flip. Win logic and info-cards use
   the **effective** (post-flip) team.
@@ -79,7 +81,7 @@ From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خص
 | shakhsana | شخصنة | Conditional: win iff your **system-random target** is jailed. | **≤1** |
 | habib | **غرام** | Conditional (infatuation): win iff your **system-random beloved** wins (any team). | **≤1** |
 | munqalib | **خائن** | Sleeper agent: flips your affiliation; you become an **ordinary** player of the new team. | **≤1** |
-| intihari | انتحاري | Scapegoat: win iff **YOU** are the jailed one. | **≤1** |
+| intihari | انتحاري | Scapegoat/**spoiler**: win iff **YOU** are the jailed one; jailing him → no team wins (`winningTeam="none"`). | **≤1** |
 
 > Display-name note: internal ids `habib`/`munqalib` are kept stable, but the player-facing names are
 > **«غرام»** and **«خائن»**. Every telegram opens with the flavor line **«جتك برقية من الراس الكبير»**.
@@ -156,11 +158,15 @@ A "pass the phone to X" gate precedes each private screen.
 
 `winningTeamFor`: tie/`null` → agents; jailed agent → loyalists; jailed loyalist → agents.
 
+**انتحاري spoiler:** if the jailed player holds انتحاري, `computeResults` overrides `winningTeam` to
+`"none"` — no team wins. Ordinary players all lose (`team == "none"` is always false); conditional
+cards still resolve by their own condition.
+
 `computeResults` order (matters):
 1. **شخصنة** — win iff `jailed != null && target == jailed`.
 2. **انتحاري** — win iff `jailed != null && self == jailed`.
 3. **Ordinary/team** (khabar, munqalib, sayda, khasmain, sudfa, eteraf) — win iff `team == winningTeam`
-   (effective, post-flip team).
+   (effective, post-flip team; always loses in a spoiler round since `winningTeam == "none"`).
 4. **حبيب** LAST — win == beloved's win (iterative; pure love-cycle → beloved's team outcome).
 
 ---
@@ -226,7 +232,9 @@ PHASES: names -> teamReveal(show ORIGINAL team) -> operations -> discussion -> v
 VOTING: votes{voter->target}; counts[target]++; leaders=max; jailed = (len(leaders)==1)?leaders[0]:null
 
 WIN:
-  winningTeam = jailed==null ? agents : (jailed.team==agents ? loyalists : agents)
+  spoiled     = jailed!=null && jailed.card.type==intihari        # انتحاري jailed -> spoiler
+  winningTeam = spoiled ? "none"
+                : jailed==null ? agents : (jailed.team==agents ? loyalists : agents)
   shakhsana win = jailed!=null && target==jailed
   intihari  win = jailed!=null && self==jailed
   ordinary  win = team==winningTeam            # effective team
@@ -299,7 +307,7 @@ export interface GameState { phase:Phase; players:Player[]; agentCount:number; r
 
 export type WinningTeam = Team;
 export interface PlayerResult { playerId:PlayerId; won:boolean; reason:string; }
-export interface RoundResult { jailedId:PlayerId|null; winningTeam:WinningTeam; results:PlayerResult[]; }
+export interface RoundResult { jailedId:PlayerId|null; winningTeam:WinningTeam|"none"; results:PlayerResult[]; } // "none" = انتحاري spoiler
 ```
 
 ### 9.2 `rng.ts`
@@ -418,10 +426,12 @@ export function winningTeamFor(players: Player[], jailedId: PlayerId|null): Winn
   return j.team==="agents" ? "loyalists" : "agents";
 }
 export function computeResults(players: Player[], jailedId: PlayerId|null): RoundResult {
-  const winningTeam = winningTeamFor(players, jailedId);
+  const jailed = jailedId==null ? null : players.find(p=>p.id===jailedId) ?? null;
+  const spoiled = jailed!=null && jailed.card.type==="intihari";            // انتحاري spoiler
+  const winningTeam: WinningTeam|"none" = spoiled ? "none" : winningTeamFor(players, jailedId);
   const nameOf = new Map(players.map(p=>[p.id,p.name]));
   const won = new Map<PlayerId,boolean>(); const reason = new Map<PlayerId,string>();
-  const ord = (p: Player, w: boolean) => { const t=TEAM_AR[p.team]; const f=p.card.type==="munqalib"?`خنت فريقك وصرت مع ${t} — `:""; return f+(w?`ربحت مع ${t}`:`خسرت مع ${t}`); };
+  const ord = (p: Player, w: boolean) => { if(spoiled) return "خسرت: الانتحاري حرق الجولة على الكل"; const t=TEAM_AR[p.team]; const f=p.card.type==="munqalib"?`خنت فريقك وصرت مع ${t} — `:""; return f+(w?`ربحت مع ${t}`:`خسرت مع ${t}`); };
   for (const p of players){ const c=p.card;
     if (c.type==="shakhsana"){ const w=jailedId!=null&&c.targetId===jailedId; won.set(p.id,w); reason.set(p.id, w?`ربحت: هدفك (${nameOf.get(c.targetId)}) انسجن`:`خسرت: هدفك (${nameOf.get(c.targetId)}) ما انسجن`); }
     else if (c.type==="intihari"){ const w=jailedId!=null&&p.id===jailedId; won.set(p.id,w); reason.set(p.id, w?"ربحت: انت اللي انسجنت":"خسرت: ما انسجنت"); }
@@ -611,6 +621,8 @@ HTML root: `<html lang="ar" dir="rtl">`, viewport locked, `theme-color #2a1d12`.
   conditional-win cards are a minority.
 - win: agent jailed→الجماعة, loyalist jailed→العملاء, tie→العملاء; المنقلب judged by NEW team;
   شخصنة wins iff target jailed; انتحاري wins iff self jailed; حبيب wins iff beloved wins (chains; cycle safe).
+- **انتحاري spoiler:** if the jailed player is an انتحاري, `winningTeam="none"` and every ordinary/team
+  player loses; only the انتحاري (and any conditional whose own condition is met) wins.
 
 ---
 

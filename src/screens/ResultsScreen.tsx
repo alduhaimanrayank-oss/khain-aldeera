@@ -66,10 +66,18 @@ export function ResultsScreen({ state, dispatch }: Props) {
           </>
         )}
         <div className="divider" />
-        <div className="results-victory">
-          <TeamEmblem team={round.winningTeam} size={58} />
-          <div className="big">فازت {TEAM_LABEL[round.winningTeam]} 🏆</div>
-        </div>
+        {round.winningTeam === "none" ? (
+          <div className="results-victory spoiler">
+            <div className="huge">🔥</div>
+            <div className="big">الانتحاري حرق الجولة</div>
+            <div className="note">ما فاز ولا فريق — بس هو اللي كسبها</div>
+          </div>
+        ) : (
+          <div className="results-victory">
+            <TeamEmblem team={round.winningTeam} size={58} />
+            <div className="big">فازت {TEAM_LABEL[round.winningTeam]} 🏆</div>
+          </div>
+        )}
       </div>
 
       {tallyRows.length > 0 && (

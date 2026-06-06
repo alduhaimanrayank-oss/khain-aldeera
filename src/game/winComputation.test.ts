@@ -27,7 +27,7 @@ describe("winningTeamFor", () => {
 describe("ordinary / team players", () => {
   it("loyalist wins iff an agent is jailed", () => {
     const loy = player("loyalists", { type: "khabar", aboutPlayerId: "x", aboutTeam: "agents" });
-    const agt = player("agents", { type: "intihari" });
+    const agt = player("agents", { type: "khabar", aboutPlayerId: "y", aboutTeam: "loyalists" });
     expect(wonOf([loy, agt], loy.id, agt.id)).toBe(true); // agent jailed
     expect(wonOf([loy, agt], loy.id, loy.id)).toBe(false); // loyalist jailed
     expect(wonOf([loy, agt], loy.id, null)).toBe(false); // tie → agents win
@@ -42,7 +42,7 @@ describe("ordinary / team players", () => {
       originalTeam: "agents",
       card: { type: "munqalib", flippedTo: "loyalists" },
     };
-    const agt = player("agents", { type: "intihari" });
+    const agt = player("agents", { type: "khabar", aboutPlayerId: "y", aboutTeam: "loyalists" });
     expect(wonOf([flip, agt], "f", agt.id)).toBe(true);
     expect(wonOf([flip, agt], "f", "f")).toBe(false);
   });
@@ -72,7 +72,7 @@ describe("حبيب (resolved last)", () => {
   it("wins iff the beloved wins — beloved on either team is fine", () => {
     // beloved is a loyalist; he wins when an agent is jailed
     const beloved = player("loyalists", { type: "khabar", aboutPlayerId: "z", aboutTeam: "agents" });
-    const agt = player("agents", { type: "intihari" });
+    const agt = player("agents", { type: "khabar", aboutPlayerId: "z", aboutTeam: "loyalists" });
     const hb = player("agents", { type: "habib", belovedId: beloved.id });
     expect(wonOf([hb, beloved, agt], hb.id, agt.id)).toBe(true); // beloved won
     expect(wonOf([hb, beloved, agt], hb.id, beloved.id)).toBe(false); // beloved lost
