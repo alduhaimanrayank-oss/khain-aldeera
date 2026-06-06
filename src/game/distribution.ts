@@ -1,0 +1,200 @@
+import {
+  Card,
+  CardType,
+  Player,
+  RevealedCardType,
+  REVEALED_TYPES,
+  Team,
+  TelegramCardType,
+} from "../types";
+import { Rng, clamp, pick, pickWeighted, randInt, shuffle } from "./rng";
+
+export const MIN_PLAYERS = 5;
+export const MAX_PLAYERS = 10;
+
+/** العملاء ≈ ثلث اللاعبين — round to nearest. {5:2,6:2,7:2,8:3,9:3,10:3} */
+export function agentCountFor(n: number): number {
+  return Math.round(n / 3);
+}
+
+/**
+ * Subtype shares WITHIN a برقية (telegram). Each telegram is drawn
+ * independently with these weights:
+ *   خبر 35% · شخصنة 21.5% · حبيب 21.5% · المنقلب 12% · انتحاري 10%
+ */
+const TELEGRAM_WEIGHTS: [TelegramCardType, number][] = [
+  ["khabar", 35],
+  ["shakhsana", 21.5],
+  ["habib", 21.5],
+  ["munqalib", 12],
+  ["intihari", 10],
+];
+
+/**
+ * No card repeats in a round EXCEPT برقية, and the only برقية that repeats is خبر.
+ * So every telegram subtype is capped at one per round except خبر (the filler).
+ */
+const CAPPED_ONCE: TelegramCardType[] = ["munqalib", "intihari", "habib", "shakhsana"];
+
+const opposite = (t: Team): Team => (t === "agents" ? "loyalists" : "agents");
+
+/**
+ * How many of the n cards are revealed-type. Only 4 distinct revealed types exist
+ * and none may repeat, so this is capped at 4 (the rest become برقيات).
+ */
+function revealedCount(n: number, rng: Rng): number {
+  const frac = 0.55 + rng() * 0.2; // 0.55..0.75
+  return clamp(Math.round(n * frac), 2, Math.min(4, n - 1));
+}
+
+/**
+ * Draw each telegram subtype by TELEGRAM_WEIGHTS, but allow at most ONE of each
+ * capped type (المنقلب/انتحاري/حبيب) per round: a duplicate of a capped type is
+ * re-rolled until a non-duplicate appears (خبر/شخصنة are always available).
+ */
+function buildTelegramTypes(count: number, rng: Rng): TelegramCardType[] {
+  const out: TelegramCardType[] = [];
+  const usedCap = new Set<TelegramCardType>();
+  for (let i = 0; i < count; i++) {
+    let t: TelegramCardType;
+    do {
+      t = pickWeighted(TELEGRAM_WEIGHTS, rng);
+    } while (CAPPED_ONCE.includes(t) && usedCap.has(t));
+    if (CAPPED_ONCE.includes(t)) usedCap.add(t);
+    out.push(t);
+  }
+  return out;
+}
+
+/** Distinct revealed types (no duplicates) — pick `count` of the 4 without replacement. */
+function buildRevealedTypes(count: number, rng: Rng): RevealedCardType[] {
+  return shuffle(REVEALED_TYPES, rng).slice(0, count);
+}
+
+/** Decide the multiset of card types and shuffle it across player slots. */
+export function dealCardTypes(n: number, rng: Rng): CardType[] {
+  const r = revealedCount(n, rng);
+  const t = n - r;
+  const types: CardType[] = [
+    ...buildTelegramTypes(t, rng),
+    ...buildRevealedTypes(r, rng),
+  ];
+  return shuffle(types, rng);
+}
+
+interface Skeleton {
+  id: string;
+  name: string;
+  team: Team;
+}
+
+function otherIds(players: Skeleton[], selfId: string): string[] {
+  return players.filter((p) => p.id !== selfId).map((p) => p.id);
+}
+
+/** Build the concrete Card (with content) for a slot, using EFFECTIVE teams. */
+function buildCard(
+  type: CardType,
+  selfId: string,
+  players: Skeleton[],
+  teamOf: Map<string, Team>,
+  rng: Rng,
+): Card {
+  const others = otherIds(players, selfId);
+  switch (type) {
+    case "khabar": {
+      const about = pick(others, rng);
+      return { type, aboutPlayerId: about, aboutTeam: teamOf.get(about)! };
+    }
+    case "shakhsana":
+      return { type, targetId: pick(others, rng) };
+    case "habib":
+      return { type, belovedId: pick(others, rng) };
+    case "munqalib":
+      return { type, flippedTo: teamOf.get(selfId)! }; // team already flipped
+    case "intihari":
+      return { type };
+    case "sayda": {
+      // two OTHER players who share a team (guaranteed to exist for n>=5)
+      const byTeam: Record<Team, string[]> = { loyalists: [], agents: [] };
+      for (const id of others) byTeam[teamOf.get(id)!].push(id);
+      const candidates = (["agents", "loyalists"] as Team[]).filter(
+        (t) => byTeam[t].length >= 2,
+      );
+      const team = pick(candidates, rng);
+      const shuffled = shuffle(byTeam[team], rng);
+      return { type, pair: [shuffled[0], shuffled[1]], sharedTeam: team };
+    }
+    case "khasmain": {
+      // Both teams always exist globally (even after a flip). Prefer two OTHER
+      // players, but fall back to including self if a side has only the holder.
+      const allIds = players.map((p) => p.id);
+      const byTeam = (t: Team) => allIds.filter((id) => teamOf.get(id) === t);
+      const preferOther = (ids: string[]) => {
+        const o = ids.filter((id) => id !== selfId);
+        return pick(o.length > 0 ? o : ids, rng);
+      };
+      return { type, pair: [preferOther(byTeam("agents")), preferOther(byTeam("loyalists"))] };
+    }
+    case "sudfa":
+      return { type, chosenId: null };
+    case "eteraf":
+      return { type, chosenId: null };
+  }
+}
+
+export interface DealResult {
+  players: Player[];
+  agentCount: number;
+}
+
+/** Deal a full round: assign teams, then cards (المنقلب flips applied first). */
+export function dealRound(names: string[], rng: Rng): DealResult {
+  const n = names.length;
+  if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
+    throw new Error(`عدد اللاعبين لازم بين ${MIN_PLAYERS} و ${MAX_PLAYERS}`);
+  }
+
+  const agentCount = agentCountFor(n);
+  const teamPool: Team[] = [
+    ...Array<Team>(agentCount).fill("agents"),
+    ...Array<Team>(n - agentCount).fill("loyalists"),
+  ];
+  const teams = shuffle(teamPool, rng);
+
+  const skeletons: Skeleton[] = names.map((name, i) => ({
+    id: `p${i}`,
+    name,
+    team: teams[i],
+  }));
+
+  const cardTypes = dealCardTypes(n, rng);
+
+  // Effective team starts equal to assigned team; المنقلب flips it before
+  // any info card (خبر/صِيدَة/خصمين) reads teams — so that info stays true.
+  const effective = new Map<string, Team>();
+  skeletons.forEach((s, i) => {
+    const flip = cardTypes[i] === "munqalib";
+    effective.set(s.id, flip ? opposite(s.team) : s.team);
+  });
+
+  // Update skeleton teams to effective for info-card construction.
+  const effSkeletons = skeletons.map((s) => ({ ...s, team: effective.get(s.id)! }));
+
+  const players: Player[] = skeletons.map((s, i) => ({
+    id: s.id,
+    name: s.name,
+    team: effective.get(s.id)!,
+    originalTeam: s.team,
+    card: buildCard(cardTypes[i], s.id, effSkeletons, effective, rng),
+  }));
+
+  return { players, agentCount };
+}
+
+/** Convenience: pick a random integer used by callers seeding a fresh round. */
+export function randomSeed(): number {
+  return (Math.random() * 2 ** 32) >>> 0;
+}
+
+export { randInt };

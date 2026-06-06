@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { Action } from "../game/gameReducer";
+import { MAX_PLAYERS, MIN_PLAYERS, agentCountFor } from "../game/distribution";
+import { Emblems } from "./Emblems";
+
+type Step = "intro" | "slots" | "explain";
+
+export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
+  const [step, setStep] = useState<Step>("intro");
+  const [names, setNames] = useState<string[]>(["", "", "", "", ""]);
+
+  const filled = names.map((n) => n.trim()).filter(Boolean);
+  const canStart = filled.length >= MIN_PLAYERS && filled.length <= MAX_PLAYERS;
+
+  const updateName = (i: number, v: string) =>
+    setNames(names.map((n, idx) => (idx === i ? v : n)));
+  const removeName = (i: number) => setNames(names.filter((_, idx) => idx !== i));
+  const addRow = () => names.length < MAX_PLAYERS && setNames([...names, ""]);
+
+  // ---- Intro: artwork + ابدأ ----
+  if (step === "intro") {
+    return (
+      <div className="col" style={{ flex: 1 }}>
+        <div className="spacer" />
+        <button className="btn" onClick={() => setStep("slots")}>
+          ابدأ
+        </button>
+      </div>
+    );
+  }
+
+  // ---- Explain: rules + team logos ----
+  if (step === "explain") {
+    return (
+      <div className="col" style={{ flex: 1 }}>
+        <div className="card col">
+          <div className="note" style={{ fontSize: 15, lineHeight: 2, color: "var(--text)" }}>
+            جانا بلاغ إن بينكم خونة… <b>{agentCountFor(filled.length)}</b> من أصل{" "}
+            <b>{filled.length}</b> عملاء شغّالين مع استخبارات خارجية.
+            <br />
+            كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.
+            <br />
+            عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.
+          </div>
+        </div>
+        <div className="spacer" />
+        <Emblems />
+        <button className="btn" onClick={() => dispatch({ kind: "deal", names: filled })}>
+          ابدأ
+        </button>
+      </div>
+    );
+  }
+
+  // ---- Slots ----
+  return (
+    <div className="col" style={{ flex: 1 }}>
+      <div className="spacer" />
+      <div className="col">
+        {names.map((n, i) => (
+          <div className="player-row" key={i}>
+            <span className="muted">{i + 1}</span>
+            <input
+              className="input"
+              value={n}
+              placeholder={`اسم اللاعب ${i + 1}`}
+              onChange={(e) => updateName(i, e.target.value)}
+            />
+            {names.length > MIN_PLAYERS && (
+              <button className="icon-btn" onClick={() => removeName(i)} aria-label="حذف">
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        {names.length < MAX_PLAYERS && (
+          <div className="player-row add" onClick={addRow}>
+            + أضف لاعب
+          </div>
+        )}
+      </div>
+      <div className="spacer" />
+      <button className="btn" disabled={!canStart} onClick={() => setStep("explain")}>
+        ابدأ
+      </button>
+    </div>
+  );
+}

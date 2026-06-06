@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(npm test *)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "PowerShell($c = Test-NetConnection -ComputerName 192.168.1.152 -Port 5173 -WarningAction SilentlyContinue; \"TcpTestSucceeded: $\\($c.TcpTestSucceeded\\)\")",
+      "Bash(rm -f public/khain-aldeera.html)",
+      "Bash(rmdir public *)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(npx vitest *)",
+      "Bash(curl -s -m 20 \"https://fonts.gstatic.com/s/arefruqaa/v26/WwkYxPW1E165rajQKDulKDwNcNI.ttf\" -o /tmp/arefruqaa.ttf)",
+      "Read(//tmp/**)",
+      "Bash(curl -s -m 15 -A \"Mozilla/5.0 \\(Windows NT 10.0; Win64; x64\\) AppleWebKit/537.36 \\(KHTML, like Gecko\\) Chrome/120.0.0.0 Safari/537.36\" \"https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&display=swap\")",
+      "Bash(curl -s -m 20 -A \"Mozilla/5.0 \\(Windows NT 10.0; Win64; x64\\) AppleWebKit/537.36 \\(KHTML, like Gecko\\) Chrome/120.0.0.0 Safari/537.36\" \"https://fonts.gstatic.com/s/arefruqaa/v26/WwkYxPW1E165rajQKDulKDwNQNAY2e_7.woff2\" -o public/arefruqaa.woff2)",
+      "Bash(node scripts/embed-font.mjs)"
+    ]
+  }
+}
