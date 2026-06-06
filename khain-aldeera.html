@@ -106,6 +106,11 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .panel{background:rgba(26,17,9,.55);border:1px solid var(--border);border-radius:16px;padding:14px;}
 .btn.hold{padding-bottom:24px;}
 .btn.hold::after{content:"اضغط مع الاستمرار";position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;font-weight:400;opacity:.55;z-index:1;pointer-events:none;}
+/* ===== Avatars ===== */
+.avatar{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#f3e9d8;font-weight:700;flex:0 0 auto;border:2px solid rgba(255,255,255,.18);box-shadow:0 2px 4px #00000055;}
+.choice{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 6px;font-weight:600;}
 </style>
 </head>
 <body>
@@ -302,6 +307,9 @@ let step = "intro";
 let UI = {};                               // transient per-screen state
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const gName = id => { const p = G.players.find(p=>p.id===id); return p ? p.name : ""; };
+const AV_COLORS=["#8a3b2e","#5c6e3a","#a9762f","#46627a","#7a4a6a","#386b5f","#9a5a2a","#5a5a8a"];
+function avColor(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return AV_COLORS[h%AV_COLORS.length];}
+function avatar(n,size){size=size||38;return `<span class="avatar" style="width:${size}px;height:${size}px;background:${avColor(n)};font-size:${Math.round(size*0.44)}px">${esc((n.trim()[0])||"؟")}</span>`;}
 const gameEl = () => document.getElementById("game");
 
 function render(){
@@ -380,7 +388,7 @@ function teamRevealScreen(){
       <div class="big">${TEAM_GOAL[team]}</div>
       <div class="note" style="margin-top:8px">${loyal ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."}</div>
     </div>
-    ${loyal ? "" : `<div class="card center"><div class="muted">العملاء اللي معك</div><div class="big">${fellowAgents.length ? fellowAgents.map(esc).join("، ") : "—"}</div></div>`}
+    ${loyal ? "" : `<div class="card center col"><div class="muted">العملاء اللي معك</div><div class="chips">${fellowAgents.length ? fellowAgents.map(nm=>`<span class="chip">${avatar(nm,26)}${esc(nm)}</span>`).join("") : "—"}</div></div>`}
     <div class="spacer"></div>
     <button class="btn hold" data-hold="nextReveal"><span class="hold-fill"></span><span class="hold-label">${last ? "خلّصنا — للعمليات" : "خلّصت، مرّر للتالي"}</span></button>
   </div>`;
@@ -413,7 +421,7 @@ function operationsScreen(){
   }
   const nameLine = `<div class="center muted" style="margin-bottom:4px">${esc(p.name)}</div>`;
   const others = G.players.filter(x=>x.id!==p.id);
-  const grid = act => `<div class="choice-grid">${others.map(o=>`<div class="choice" data-act="${act}" data-id="${o.id}">${esc(o.name)}</div>`).join("")}</div>`;
+  const grid = act => `<div class="choice-grid">${others.map(o=>`<div class="choice" data-act="${act}" data-id="${o.id}">${avatar(o.name,36)}<span>${esc(o.name)}</span></div>`).join("")}</div>`;
   const nextBtn = `<div class="spacer"></div><button class="btn hold" data-hold="opNext"><span class="hold-fill"></span><span class="hold-label">${last ? "خلّصنا — للنقاش" : "خلّصت، مرّر للتالي"}</span></button>`;
 
   if (p.card.type==="sudfa"){
@@ -454,7 +462,7 @@ function privateCard(p){
 function discussionScreen(){
   const rows = G.players.map(p=>{
     const k = publicKind(p.card.type);
-    return `<div class="player-row"><span class="name">${esc(p.name)}</span><span class="pill ${k==="telegram"?"neutral":""}">${PUBLIC_LABEL[k]}</span></div>`;
+    return `<div class="player-row">${avatar(p.name,34)}<span class="name">${esc(p.name)}</span><span class="pill ${k==="telegram"?"neutral":""}">${PUBLIC_LABEL[k]}</span></div>`;
   }).join("");
   return `<div class="col" style="flex:1">
     <div class="card col"><div class="big">النقاش</div><div class="note">هذي عمليات الطاولة المكشوفة. البرقيات نوعها مخفي. اتناقشوا، شكّوا، وبعدها صوّتوا.</div></div>
@@ -477,7 +485,7 @@ function votingScreen(){
     </div>`;
   }
   if (!v.ready) return passGate(voter.name, "صوّت بسرّية على مين تبي ينسجن. لا أحد يشوف صوتك.", "voteReady", `التصويت — لاعب ${v.index+1} من ${players.length}`);
-  const grid = players.map(p=>`<div class="choice" data-act="votePick" data-id="${p.id}">${esc(p.name)}${p.id===voter.id ? ' <span class="muted">(أنا)</span>' : ""}</div>`).join("");
+  const grid = players.map(p=>`<div class="choice" data-act="votePick" data-id="${p.id}">${avatar(p.name,36)}<span>${esc(p.name)}${p.id===voter.id ? ' <span class="muted">(أنا)</span>' : ""}</span></div>`).join("");
   return `<div class="col" style="flex:1">
     <div class="center"><div class="muted">${esc(voter.name)}</div><div class="big" style="color:var(--accent)">مين ينسجن؟</div></div>
     <div class="choice-grid">${grid}</div>
@@ -499,14 +507,14 @@ function resultsScreen(){
     : `<div class="muted">تعادل التصويت</div><div class="huge">ما أحد انسجن</div>`;
 
   const tallyCard = tallyRows.length ? `<div class="card col"><div class="big">الأصوات</div>${
-    tallyRows.map(r=>`<div class="player-row"><span class="name">${esc(r.name)}</span><span class="pill neutral">${r.votes} ${r.votes===1?"صوت":"أصوات"}</span></div>`).join("")
+    tallyRows.map(r=>`<div class="player-row">${avatar(r.name,30)}<span class="name">${esc(r.name)}</span><span class="pill neutral">${r.votes} ${r.votes===1?"صوت":"أصوات"}</span></div>`).join("")
   }</div>` : "";
 
   // Only conditional-win holders get a "why" line; everyone else is just a name.
   const row = r => {
     const p = byId[r.playerId];
     const reasonHtml = isConditional(p.card.type) ? `<div class="reason">${esc(r.reason)}</div>` : "";
-    return `<div class="result-row ${r.won?"win":"lose"}"><div class="result-body"><div class="big" style="font-size:18px">${esc(p.name)} <span class="muted" style="font-size:14px">· ${CARD_LABEL[p.card.type]}</span></div>${reasonHtml}</div></div>`;
+    return `<div class="result-row ${r.won?"win":"lose"}">${avatar(p.name,34)}<div class="result-body"><div class="big" style="font-size:18px">${esc(p.name)} <span class="muted" style="font-size:14px">· ${CARD_LABEL[p.card.type]}</span></div>${reasonHtml}</div></div>`;
   };
   const winners = round.results.filter(r=>r.won);
   const losers  = round.results.filter(r=>!r.won);

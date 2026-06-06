@@ -3,6 +3,7 @@ import { Action } from "../game/gameReducer";
 import { PUBLIC_LABEL } from "../game/labels";
 import { publicKind } from "../types";
 import { HoldButton } from "./HoldButton";
+import { Avatar } from "./Avatar";
 
 interface Props {
   state: GameState;
@@ -24,6 +25,7 @@ export function DiscussionScreen({ state, dispatch }: Props) {
           const kind = publicKind(p.card.type);
           return (
             <div className="player-row" key={p.id}>
+              <Avatar name={p.name} size={34} />
               <span className="name">{p.name}</span>
               <span className={`pill ${kind === "telegram" ? "neutral" : ""}`}>
                 {PUBLIC_LABEL[kind]}

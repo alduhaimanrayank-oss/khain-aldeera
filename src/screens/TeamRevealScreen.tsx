@@ -4,6 +4,7 @@ import { Action } from "../game/gameReducer";
 import { TEAM_GOAL, TEAM_LABEL } from "../game/labels";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
+import { Avatar } from "./Avatar";
 
 interface Props {
   state: GameState;
@@ -45,9 +46,20 @@ export function TeamRevealScreen({ state, dispatch }: Props) {
         </div>
       </div>
       {!loyal && (
-        <div className="card center">
+        <div className="card center col">
           <div className="muted">العملاء اللي معك</div>
-          <div className="big">{fellowAgents.length ? fellowAgents.join("، ") : "—"}</div>
+          <div className="chips">
+            {fellowAgents.length ? (
+              fellowAgents.map((nm) => (
+                <span className="chip" key={nm}>
+                  <Avatar name={nm} size={26} />
+                  {nm}
+                </span>
+              ))
+            ) : (
+              <span className="big">—</span>
+            )}
+          </div>
         </div>
       )}
       <div className="spacer" />

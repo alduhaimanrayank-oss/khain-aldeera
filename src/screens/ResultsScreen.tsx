@@ -3,6 +3,7 @@ import { GameState, PlayerResult, isConditionalWin } from "../types";
 import { Action } from "../game/gameReducer";
 import { computeResults } from "../game/winComputation";
 import { CARD_LABEL, TEAM_LABEL } from "../game/labels";
+import { Avatar } from "./Avatar";
 
 interface Props {
   state: GameState;
@@ -31,6 +32,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
     const conditional = isConditionalWin(p.card.type);
     return (
       <div className={`result-row ${r.won ? "win" : "lose"}`} key={r.playerId}>
+        <Avatar name={p.name} size={34} />
         <div className="result-body">
           <div className="big" style={{ fontSize: 18 }}>
             {p.name} <span className="muted" style={{ fontSize: 14 }}>· {CARD_LABEL[p.card.type]}</span>
@@ -69,6 +71,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
           <div className="big">الأصوات</div>
           {tallyRows.map((r) => (
             <div className="player-row" key={r.name}>
+              <Avatar name={r.name} size={30} />
               <span className="name">{r.name}</span>
               <span className="pill neutral">
                 {r.votes} {r.votes === 1 ? "صوت" : "أصوات"}

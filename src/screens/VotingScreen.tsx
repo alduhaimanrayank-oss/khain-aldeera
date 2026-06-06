@@ -3,6 +3,7 @@ import { GameState, PlayerId } from "../types";
 import { Action } from "../game/gameReducer";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
+import { Avatar } from "./Avatar";
 
 interface Props {
   state: GameState;
@@ -104,8 +105,11 @@ export function VotingScreen({ state, dispatch }: Props) {
       <div className="choice-grid">
         {players.map((p) => (
           <div key={p.id} className="choice" onClick={() => castFor(p.id)}>
-            {p.name}
-            {p.id === voter.id && <span className="muted"> (أنا)</span>}
+            <Avatar name={p.name} size={36} />
+            <span>
+              {p.name}
+              {p.id === voter.id && <span className="muted"> (أنا)</span>}
+            </span>
           </div>
         ))}
       </div>

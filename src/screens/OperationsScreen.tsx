@@ -4,6 +4,7 @@ import { Action } from "../game/gameReducer";
 import { CARD_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../game/labels";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
+import { Avatar } from "./Avatar";
 
 interface Props {
   state: GameState;
@@ -80,7 +81,8 @@ export function OperationsScreen({ state, dispatch }: Props) {
     <div className="choice-grid">
       {others.map((o) => (
         <div className="choice" key={o.id} onClick={() => onPick(o.id)}>
-          {o.name}
+          <Avatar name={o.name} size={36} />
+          <span>{o.name}</span>
         </div>
       ))}
     </div>
