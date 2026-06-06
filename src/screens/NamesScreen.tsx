@@ -11,7 +11,16 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
   const [names, setNames] = useState<string[]>(["", "", "", "", ""]);
 
   const filled = names.map((n) => n.trim()).filter(Boolean);
-  const canStart = filled.length >= MIN_PLAYERS && filled.length <= MAX_PLAYERS;
+
+  // Duplicate detection (trim + collapse spaces + case-insensitive for any Latin).
+  const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  const normFilled = names.map(norm).filter(Boolean);
+  const dupeSet = new Set(normFilled.filter((n, i) => normFilled.indexOf(n) !== i));
+  const hasDupes = dupeSet.size > 0;
+  const isDupe = (n: string) => n.trim() !== "" && dupeSet.has(norm(n));
+
+  const canStart =
+    filled.length >= MIN_PLAYERS && filled.length <= MAX_PLAYERS && !hasDupes;
 
   const updateName = (i: number, v: string) =>
     setNames(names.map((n, idx) => (idx === i ? v : n)));
@@ -69,7 +78,7 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
       <div className="spacer" />
       <div className="panel col">
         {names.map((n, i) => (
-          <div className="player-row" key={i}>
+          <div className={`player-row${isDupe(n) ? " dupe" : ""}`} key={i}>
             <span className="muted">{i + 1}</span>
             <input
               className="input"
@@ -92,6 +101,12 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
         )}
       </div>
       <div className="spacer" />
+      {hasDupes && (
+        <div className="warn" role="alert">
+          <span aria-hidden="true">⚠️</span> فيه أسماء متكررة — لازم كل لاعب باسم مختلف عشان نفرّق
+          بينكم.
+        </div>
+      )}
       <button className="btn" disabled={!canStart} onClick={() => setStep("explain")}>
         ابدأ
       </button>
