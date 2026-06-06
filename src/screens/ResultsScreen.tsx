@@ -4,6 +4,7 @@ import { Action } from "../game/gameReducer";
 import { computeResults } from "../game/winComputation";
 import { CARD_LABEL, TEAM_LABEL } from "../game/labels";
 import { Avatar } from "./Avatar";
+import { TeamEmblem } from "./Emblems";
 
 interface Props {
   state: GameState;
@@ -49,6 +50,10 @@ export function ResultsScreen({ state, dispatch }: Props) {
         {jailed ? (
           <>
             <div className="muted">انسجن</div>
+            <div className="jailed-wrap">
+              <Avatar name={jailed.name} size={84} />
+              <span className="stamp">مسجون</span>
+            </div>
             <div className="huge">{jailed.name}</div>
             <span className={`pill ${jailed.team === "loyalists" ? "loyal" : "agent"}`}>
               كان مع {TEAM_LABEL[jailed.team]}
@@ -61,8 +66,9 @@ export function ResultsScreen({ state, dispatch }: Props) {
           </>
         )}
         <div className="divider" />
-        <div className="big">
-          الجولة لـ {round.winningTeam === "loyalists" ? "الجماعة" : "العملاء"}
+        <div className="results-victory">
+          <TeamEmblem team={round.winningTeam} size={58} />
+          <div className="big">فازت {TEAM_LABEL[round.winningTeam]} 🏆</div>
         </div>
       </div>
 
