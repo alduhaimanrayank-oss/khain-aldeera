@@ -375,3 +375,9 @@ body {
 .emblem-name{font-family:var(--display);font-size:24px;}
 .emblem-name.loyal{color:#b6cf86;}
 .emblem-name.agent{color:#e79b8d;}
+/* ===== UI polish: in-game dim, panel, safe-area, hold hint ===== */
+.app{padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(28px,env(safe-area-inset-bottom));padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right));}
+.menu-bg.ingame::after{background:radial-gradient(120% 80% at 50% 30%,rgba(42,29,18,.55) 0%,rgba(20,13,7,.82) 70%,rgba(12,8,4,.92) 100%);}
+.panel{background:rgba(26,17,9,.55);border:1px solid var(--border);border-radius:16px;padding:14px;}
+.btn.hold{padding-bottom:24px;}
+.btn.hold::after{content:"اضغط مع الاستمرار";position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;font-weight:400;opacity:.55;z-index:1;pointer-events:none;}

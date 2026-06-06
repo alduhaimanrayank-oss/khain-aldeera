@@ -13,7 +13,7 @@ export function App() {
 
   // The titled alley artwork stays as the background through the whole game.
   return (
-    <div className="app menu-bg">
+    <div className={`app menu-bg${state.phase === "names" ? "" : " ingame"}`}>
       <div className="appHeader" />
 
       {state.phase === "names" && <NamesScreen dispatch={dispatch} />}

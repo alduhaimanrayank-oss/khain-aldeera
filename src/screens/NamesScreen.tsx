@@ -56,7 +56,7 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
   return (
     <div className="col" style={{ flex: 1 }}>
       <div className="spacer" />
-      <div className="col">
+      <div className="panel col">
         {names.map((n, i) => (
           <div className="player-row" key={i}>
             <span className="muted">{i + 1}</span>
