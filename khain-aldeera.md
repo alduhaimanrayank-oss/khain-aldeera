@@ -69,7 +69,7 @@ game. Mobile-first, **Arabic RTL, Saudi-dialect** copy. Players: **5–10**. One
   **شخصنة**, **حبيب**, **انتحاري**.
 
 ### 2.3 Cards (each player gets exactly one)
-From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خصمين, صدفة حِرجة, اعتراف**.
+From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خصمين, صدفة حِرجة, نقطة تفتيش**.
 
 > **UI terminology:** the player-facing word for a card is **«عملية»** (operation), not «بطاقة» —
 > e.g. «عمليتك», «افتح العملية», «عمليات الطاولة». Internal code keeps the `card` model name.
@@ -95,7 +95,7 @@ From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خص
 | sayda | صِيدَة | Privately learn two **other** players share a team (true, but not which team). |
 | khasmain | خصمين | Privately learn two players are on **opposite** teams (true, but not which is which). |
 | sudfa | صدفة حِرجة | Pick a player on-device; **both** privately see a two-way result. |
-| eteraf | اعتراف | Pick someone; device shows them your real team; they relay it verbally and **may lie**. |
+| eteraf | نقطة تفتيش | Pick someone; device shows them your real team; they relay it verbally and **may lie**. |
 
 **صدفة حِرجة result** (middle case hides "which"):
 both loyalists → «اثنينكم جماعة» · both agents → «اثنينكم عملاء» · mixed → «واحد منكم عميل».
@@ -143,7 +143,7 @@ The data model stores both `originalTeam` (pre-flip) and `team` (effective, post
 3. **العمليات** — pass-and-play, **two-tap**: (a) a **cover** shows the card TYPE + a one-line «what it
    does» (telegrams show «برقية» + «جتك برقية من الراس الكبير»), then (b) «افتح البطاقة» reveals the
    private content and runs the operation (a sleeper *discovers* the flip here).
-4. **النقاش** — board shows each player's PUBLIC card kind (telegrams all show «برقية»).
+4. **المجلس المفتوح** (phase key `discussion`) — board shows each player's PUBLIC card kind (telegrams all show «برقية»).
 5. **التصويت** — secret pass-and-play; each privately votes whom to jail (self-vote allowed); strict
    plurality decides; tie at top → no one jailed.
 6. **النتائج** — jailed player + affiliation, winning team, anonymous vote tally, then **winners
@@ -452,8 +452,8 @@ export const TEAM_LABEL: Record<Team,string> = { loyalists:"الجماعة", age
 export const TEAM_LABEL_LAM: Record<Team,string> = { loyalists:"للجماعة", agents:"للعملاء" }; // لـ + ال → لل
 export const TEAM_GOAL: Record<Team,string> = { loyalists:"تبون تسجنون عميل", agents:"تبون ينسجن بريء" };
 // internal ids stable; display: habib→«غرام», munqalib→«خائن»
-export const CARD_LABEL: Record<CardType,string> = { khabar:"خبر", shakhsana:"شخصنة", habib:"غرام", munqalib:"خائن", intihari:"انتحاري", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"اعتراف" };
-export const PUBLIC_LABEL: Record<PublicCardKind,string> = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"اعتراف" };
+export const CARD_LABEL: Record<CardType,string> = { khabar:"خبر", shakhsana:"شخصنة", habib:"غرام", munqalib:"خائن", intihari:"انتحاري", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش" };
+export const PUBLIC_LABEL: Record<PublicCardKind,string> = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش" };
 export function sudfaResult(a: Team, b: Team){ if(a==="loyalists"&&b==="loyalists")return"اثنينكم جماعة"; if(a==="agents"&&b==="agents")return"اثنينكم عملاء"; return"واحد منكم عميل"; }
 ```
 
@@ -544,7 +544,7 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
 خبر (telegram):
    "جاك علم من مصدر موثوق — {X} من {TEAM}."
 شخصنة (telegram, conditional):
-   "فوز مشروط: حقدت على {X} وشخصنتها معه — ما تفوز إلا إذا انسجن."
+   "هدفك الوحيد: ورّط {X} بأي طريقة. إذا انسجن هو تفوز، وإذا انسجن غيره تخسر حتى لو فاز فريقك."
    نصيحة: "قل إنه جاك خبر إن {X} من العملاء."
 غرام (telegram, conditional; internal id habib):
    "فوز مشروط: وقعت في حب {X} — ما تفوز إلا إذا هو فاز."
@@ -559,7 +559,7 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
 خصمين (revealed):
    "{X} و {Y} ضد بعض — بس ما تدري مين مع أي فريق."
 صدفة حِرجة (revealed, pick): "اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة."
-اعتراف (revealed, pick):     "لازم تعترف لواحد من اللاعبين عن فريقك. اختر أحد اللاعبين ومرّر له الجوال."
+نقطة تفتيش (revealed, pick): "عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين يفتّشك ومرّر له الجوال."
 ```
 The table publicly sees every telegram as **«برقية»**; the holder sees the subtype above.
 

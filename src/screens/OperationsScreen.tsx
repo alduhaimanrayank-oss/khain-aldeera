@@ -4,7 +4,6 @@ import { Action } from "../game/gameReducer";
 import { CARD_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../game/labels";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
-import { Avatar } from "./Avatar";
 import { activatable } from "./a11y";
 
 interface Props {
@@ -19,7 +18,7 @@ const REVEALED_BRIEF: Record<string, string> = {
   sayda: "تصيد لاعبين وتكتشف إنهم بنفس الفريق.",
   khasmain: "تكتشف لاعبين على طرفين مختلفين.",
   sudfa: "تختار لاعب وتشوفون إذا واحد منكم عميل.",
-  eteraf: "تعترف لواحد من اللاعبين بفريقك.",
+  eteraf: "توقفك نقطة تفتيش وتكشف فريقك لواحد من اللاعبين.",
 };
 
 export function OperationsScreen({ state, dispatch }: Props) {
@@ -42,7 +41,7 @@ export function OperationsScreen({ state, dispatch }: Props) {
     <>
       <div className="spacer" />
       <HoldButton onComplete={advance}>
-        {isLast ? "خلّصنا — للنقاش" : "خلّصت، مرّر للتالي"}
+        {isLast ? "خلّصنا — للمجلس" : "خلّصت، مرّر للتالي"}
       </HoldButton>
     </>
   );
@@ -88,7 +87,6 @@ export function OperationsScreen({ state, dispatch }: Props) {
           aria-label={o.name}
           {...activatable(() => onPick(o.id))}
         >
-          <Avatar name={o.name} size={36} />
           <span>{o.name}</span>
         </div>
       ))}
@@ -142,9 +140,9 @@ export function OperationsScreen({ state, dispatch }: Props) {
         <div className="col" style={{ flex: 1 }}>
           {nameLine}
           <div className="card col">
-            <div className="big">اعتراف</div>
+            <div className="big">نقطة تفتيش</div>
             <div className="note">
-              لازم تعترف لواحد من اللاعبين عن فريقك. اختر أحد اللاعبين ومرّر له الجوال.
+              عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين يفتّشك ومرّر له الجوال.
             </div>
           </div>
           <ChooseGrid
@@ -161,7 +159,7 @@ export function OperationsScreen({ state, dispatch }: Props) {
       return (
         <PassGate
           name={chosenName}
-          note={`${player.name} بيعترف لك بفريقه الحقيقي.`}
+          note={`${player.name} عند نقطة تفتيش — بيكشف لك فريقه الحقيقي.`}
           onReady={() => setInteraction("eterafReveal")}
         />
       );
@@ -226,7 +224,8 @@ function renderPrivateCard(player: Player, nameOf: (id: PlayerId) => string) {
         <>
           <div className="big">شخصنة</div>
           <div className="note">
-            فوز مشروط: حقدت على <b>{nameOf(c.targetId)}</b> وشخصنتها معه — ما تفوز إلا إذا انسجن.
+            هدفك الوحيد: ورّط <b>{nameOf(c.targetId)}</b> بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن
+            غيره، تخسر حتى لو فريقك فاز.
           </div>
           <Advice text={`قل إنه جاك خبر إن ${nameOf(c.targetId)} من العملاء.`} />
         </>

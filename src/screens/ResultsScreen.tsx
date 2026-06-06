@@ -3,7 +3,6 @@ import { GameState, PlayerResult, isConditionalWin } from "../types";
 import { Action } from "../game/gameReducer";
 import { computeResults } from "../game/winComputation";
 import { CARD_LABEL, TEAM_LABEL } from "../game/labels";
-import { Avatar } from "./Avatar";
 import { TeamEmblem } from "./Emblems";
 import { CoinFlip } from "./Coin";
 import { HoldButton } from "./HoldButton";
@@ -11,6 +10,16 @@ import { HoldButton } from "./HoldButton";
 interface Props {
   state: GameState;
   dispatch: (a: Action) => void;
+}
+
+/** The jailed player's name with a «تم القبض» stamp struck across it. */
+function JailedName({ name, size = "huge" }: { name: string; size?: "huge" | "big" }) {
+  return (
+    <div className="jailed-name">
+      <div className={size}>{name}</div>
+      <span className="stamp">تم القبض</span>
+    </div>
+  );
 }
 
 export function ResultsScreen({ state, dispatch }: Props) {
@@ -27,12 +36,7 @@ export function ResultsScreen({ state, dispatch }: Props) {
   if (stage === "flip" && jailed) {
     return (
       <div className="col" style={{ flex: 1, justifyContent: "center", textAlign: "center" }}>
-        <div className="muted">انسجن</div>
-        <div className="jailed-wrap" style={{ alignSelf: "center" }}>
-          <Avatar name={jailed.name} size={84} />
-          <span className="stamp">مسجون</span>
-        </div>
-        <div className="huge">{jailed.name}</div>
+        <JailedName name={jailed.name} />
         <div className={`reveal-line ${landed ? "show" : ""}`}>
           {landed ? `يشتغل لـ ${TEAM_LABEL[jailed.team]}` : "يشتغل لـ…"}
         </div>
@@ -66,7 +70,6 @@ export function ResultsScreen({ state, dispatch }: Props) {
     const conditional = isConditionalWin(p.card.type);
     return (
       <div className={`result-row ${r.won ? "win" : "lose"}`} key={r.playerId}>
-        <Avatar name={p.name} size={34} />
         <div className="result-body">
           <div className="big" style={{ fontSize: 18 }}>
             {p.name} <span className="muted" style={{ fontSize: 14 }}>· {CARD_LABEL[p.card.type]}</span>
@@ -83,15 +86,10 @@ export function ResultsScreen({ state, dispatch }: Props) {
       <div className="card center col">
         {jailed ? (
           <>
-            <div className="muted">انسجن</div>
             <div className="row" style={{ alignItems: "center", justifyContent: "center", gap: 14 }}>
-              <div className="jailed-wrap">
-                <Avatar name={jailed.name} size={80} />
-                <span className="stamp">مسجون</span>
-              </div>
+              <JailedName name={jailed.name} />
               <TeamEmblem team={jailed.team} size={66} />
             </div>
-            <div className="huge">{jailed.name}</div>
             <span className={`pill ${jailed.team === "loyalists" ? "loyal" : "agent"}`}>
               كان مع {TEAM_LABEL[jailed.team]}
             </span>
@@ -122,7 +120,6 @@ export function ResultsScreen({ state, dispatch }: Props) {
           <div className="big">الأصوات</div>
           {tallyRows.map((r) => (
             <div className="player-row" key={r.name}>
-              <Avatar name={r.name} size={30} />
               <span className="name">{r.name}</span>
               <span className="pill neutral">
                 {r.votes} {r.votes === 1 ? "صوت" : "أصوات"}

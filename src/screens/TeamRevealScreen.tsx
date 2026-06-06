@@ -4,7 +4,6 @@ import { Action } from "../game/gameReducer";
 import { TEAM_GOAL, TEAM_LABEL } from "../game/labels";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
-import { Avatar } from "./Avatar";
 import { TeamEmblem } from "./Emblems";
 
 interface Props {
@@ -56,7 +55,6 @@ export function TeamRevealScreen({ state, dispatch }: Props) {
             {fellowAgents.length ? (
               fellowAgents.map((nm) => (
                 <span className="chip" key={nm}>
-                  <Avatar name={nm} size={26} />
                   {nm}
                 </span>
               ))

@@ -29,7 +29,7 @@ export const CARD_LABEL: Record<CardType, string> = {
   sayda: "صِيدَة",
   khasmain: "خصمين",
   sudfa: "صدفة حِرجة",
-  eteraf: "اعتراف",
+  eteraf: "نقطة تفتيش",
 };
 
 /** What the table publicly sees the card as. */
@@ -38,7 +38,7 @@ export const PUBLIC_LABEL: Record<PublicCardKind, string> = {
   sayda: "صِيدَة",
   khasmain: "خصمين",
   sudfa: "صدفة حِرجة",
-  eteraf: "اعتراف",
+  eteraf: "نقطة تفتيش",
 };
 
 /** A small glyph the table sees next to each public operation. */
