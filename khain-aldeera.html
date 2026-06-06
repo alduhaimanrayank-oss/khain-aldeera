@@ -123,6 +123,19 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .phase-enter{animation:phaseIn .32s cubic-bezier(.16,.84,.24,1) both;}
 @keyframes phaseIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
 @media (prefers-reduced-motion: reduce){.phase-enter{animation:none;}.stamp{animation:none;}.scroll .paper{animation:none;max-height:none;}}
+
+/* briefing telegram */
+.telegram{background:radial-gradient(120% 90% at 50% 0,#f6ead0,#e7d3a8 70%,#d9c191);color:#3a2614;border-radius:14px;border:1px solid #b79a68;box-shadow:0 12px 26px #00000066,inset 0 0 50px #6b4a2a1c;overflow:hidden;}
+.telegram-head{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,#8a3b2e,#6e2c22);color:#f3e2d4;padding:11px 14px;font-family:var(--display);font-weight:700;letter-spacing:.5px;}
+.telegram-title{font-size:19px;}
+.telegram-tag{font-size:11px;font-weight:700;border:1px solid #f3e2d480;border-radius:6px;padding:2px 8px;letter-spacing:3px;opacity:.92;}
+.telegram-body{padding:16px 16px 6px;font-size:15px;line-height:2;}
+.telegram-body b{color:#8a2f17;font-weight:800;}
+.telegram-foot{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 14px;}
+.telegram-sig{font-family:var(--display);font-size:17px;color:#5a3410;}
+.telegram .wax{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#a9452f,#6e2118);color:#f3d9c8;box-shadow:0 2px 6px #00000077,inset 0 1px 2px #ffffff55;transform:rotate(-8deg);font-size:18px;}
+:focus-visible{outline:3px solid var(--sand);outline-offset:2px;}
+.btn:focus-visible,.choice:focus-visible{outline-offset:3px;border-radius:12px;}
 </style>
 </head>
 <body>
@@ -376,7 +389,7 @@ function namesScreen(){
     return `<div class="col" style="flex:1"><div class="spacer"></div><button class="btn" data-act="startNames">ابدأ</button></div>`;
   }
   if (step==="explain"){
-    return `<div class="col" style="flex:1"><div class="card col"><div class="note" style="font-size:15px;line-height:2;color:var(--text)">جانا بلاغ إن بينكم خونة… <b>${agentCountFor(filled.length)}</b> من أصل <b>${filled.length}</b> عملاء شغّالين مع استخبارات خارجية.<br>كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.<br>عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.</div></div><div class="spacer"></div>${EMBLEMS}<button class="btn" data-act="start">ابدأ</button></div>`;
+    return `<div class="col" style="flex:1"><div class="telegram" role="note" aria-label="برقية من الراس الكبير"><div class="telegram-head"><span class="telegram-title"><span aria-hidden="true">📨</span> برقية عاجلة</span><span class="telegram-tag">سري للغاية</span></div><div class="telegram-body">جانا بلاغ إن بينكم خونة… <b>${agentCountFor(filled.length)}</b> من أصل <b>${filled.length}</b> عملاء شغّالين مع استخبارات خارجية.<br>كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.<br>عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.</div><div class="telegram-foot"><span class="telegram-sig">من: الراس الكبير</span><span class="wax" aria-hidden="true">۞</span></div></div><div class="spacer"></div>${EMBLEMS}<button class="btn" data-act="start">ابدأ</button></div>`;
   }
   const rows = names.map((n,i)=>`
     <div class="player-row">
@@ -384,7 +397,7 @@ function namesScreen(){
       <input class="input name-input" data-i="${i}" value="${esc(n)}" placeholder="اسم اللاعب ${i+1}" />
       ${names.length>MIN ? `<button class="icon-btn" data-act="removePlayer" data-i="${i}" aria-label="حذف">✕</button>` : ""}
     </div>`).join("");
-  const addSlot = names.length<MAX ? `<div class="player-row add" data-act="addPlayer">+ أضف لاعب</div>` : "";
+  const addSlot = names.length<MAX ? `<div class="player-row add" tabindex="0" role="button" aria-label="أضف لاعب" data-act="addPlayer">+ أضف لاعب</div>` : "";
   return `<div class="col" style="flex:1">
     <div class="spacer"></div>
     <div class="panel col">${rows}${addSlot}</div>
@@ -450,7 +463,7 @@ function operationsScreen(){
   }
   const nameLine = `<div class="center muted" style="margin-bottom:4px">${esc(p.name)}</div>`;
   const others = G.players.filter(x=>x.id!==p.id);
-  const grid = act => `<div class="choice-grid">${others.map(o=>`<div class="choice" data-act="${act}" data-id="${o.id}">${avatar(o.name,36)}<span>${esc(o.name)}</span></div>`).join("")}</div>`;
+  const grid = act => `<div class="choice-grid">${others.map(o=>`<div class="choice" tabindex="0" role="button" data-act="${act}" data-id="${o.id}">${avatar(o.name,36)}<span>${esc(o.name)}</span></div>`).join("")}</div>`;
   const nextBtn = `<div class="spacer"></div><button class="btn hold" data-hold="opNext"><span class="hold-fill"></span><span class="hold-label">${last ? "خلّصنا — للنقاش" : "خلّصت، مرّر للتالي"}</span></button>`;
 
   if (p.card.type==="sudfa"){
@@ -514,7 +527,7 @@ function votingScreen(){
     </div>`;
   }
   if (!v.ready) return passGate(voter.name, "صوّت بسرّية على مين تبي ينسجن. لا أحد يشوف صوتك.", "voteReady", `التصويت — لاعب ${v.index+1} من ${players.length}`);
-  const grid = players.map(p=>`<div class="choice" data-act="votePick" data-id="${p.id}">${avatar(p.name,36)}<span>${esc(p.name)}${p.id===voter.id ? ' <span class="muted">(أنا)</span>' : ""}</span></div>`).join("");
+  const grid = players.map(p=>`<div class="choice" tabindex="0" role="button" data-act="votePick" data-id="${p.id}">${avatar(p.name,36)}<span>${esc(p.name)}${p.id===voter.id ? ' <span class="muted">(أنا)</span>' : ""}</span></div>`).join("");
   return `<div class="col" style="flex:1">
     <div class="center"><div class="muted">${esc(voter.name)}</div><div class="big" style="color:var(--accent)">مين ينسجن؟</div></div>
     <div class="choice-grid">${grid}</div>
@@ -630,6 +643,13 @@ document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (!el) return;
   handle(el.dataset.act, el.dataset.id, el.dataset.i);
+});
+document.addEventListener("keydown", e => {
+  if (e.key!=="Enter" && e.key!==" " && e.key!=="Spacebar") return;
+  const a = document.activeElement;
+  if (!a || a.tagName==="BUTTON" || a.tagName==="INPUT") return;
+  const el = a.closest && a.closest("[data-act]");
+  if (el){ e.preventDefault(); handle(el.dataset.act, el.dataset.id, el.dataset.i); }
 });
 
 // hold-to-continue

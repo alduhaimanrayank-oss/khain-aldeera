@@ -414,3 +414,16 @@ body {
   .scroll .paper{animation:none;max-height:none;}
   .btn.hold .hold-fill{transition:none;}
 }
+/* ===== Briefing telegram (الراس الكبير) ===== */
+.telegram{background:radial-gradient(120% 90% at 50% 0,#f6ead0,#e7d3a8 70%,#d9c191);color:#3a2614;border-radius:14px;border:1px solid #b79a68;box-shadow:0 12px 26px #00000066,inset 0 0 50px #6b4a2a1c;overflow:hidden;}
+.telegram-head{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,#8a3b2e,#6e2c22);color:#f3e2d4;padding:11px 14px;font-family:var(--display);font-weight:700;letter-spacing:.5px;}
+.telegram-title{font-size:19px;}
+.telegram-tag{font-size:11px;font-weight:700;border:1px solid #f3e2d480;border-radius:6px;padding:2px 8px;letter-spacing:3px;opacity:.92;}
+.telegram-body{padding:16px 16px 6px;font-size:15px;line-height:2;}
+.telegram-body b{color:#8a2f17;font-weight:800;}
+.telegram-foot{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 14px;}
+.telegram-sig{font-family:var(--display);font-size:17px;color:#5a3410;}
+.telegram .wax{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#a9452f,#6e2118);color:#f3d9c8;box-shadow:0 2px 6px #00000077,inset 0 1px 2px #ffffff55;transform:rotate(-8deg);font-size:18px;}
+/* ===== Keyboard focus ring ===== */
+:focus-visible{outline:3px solid var(--sand);outline-offset:2px;}
+.btn:focus-visible,.choice:focus-visible{outline-offset:3px;border-radius:12px;}

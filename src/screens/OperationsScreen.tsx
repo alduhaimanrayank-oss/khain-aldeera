@@ -5,6 +5,7 @@ import { CARD_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../game/lab
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
 import { Avatar } from "./Avatar";
+import { activatable } from "./a11y";
 
 interface Props {
   state: GameState;
@@ -80,7 +81,13 @@ export function OperationsScreen({ state, dispatch }: Props) {
   const ChooseGrid = ({ onPick }: { onPick: (id: PlayerId) => void }) => (
     <div className="choice-grid">
       {others.map((o) => (
-        <div className="choice" key={o.id} onClick={() => onPick(o.id)}>
+        <div
+          className="choice"
+          key={o.id}
+          onClick={() => onPick(o.id)}
+          aria-label={o.name}
+          {...activatable(() => onPick(o.id))}
+        >
           <Avatar name={o.name} size={36} />
           <span>{o.name}</span>
         </div>

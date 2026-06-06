@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Action } from "../game/gameReducer";
 import { MAX_PLAYERS, MIN_PLAYERS, agentCountFor } from "../game/distribution";
 import { Emblems } from "./Emblems";
+import { activatable } from "./a11y";
 
 type Step = "intro" | "slots" | "explain";
 
@@ -33,14 +34,24 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
   if (step === "explain") {
     return (
       <div className="col" style={{ flex: 1 }}>
-        <div className="card col">
-          <div className="note" style={{ fontSize: 15, lineHeight: 2, color: "var(--text)" }}>
+        <div className="telegram" role="note" aria-label="برقية من الراس الكبير">
+          <div className="telegram-head">
+            <span className="telegram-title">
+              <span aria-hidden="true">📨</span> برقية عاجلة
+            </span>
+            <span className="telegram-tag">سري للغاية</span>
+          </div>
+          <div className="telegram-body">
             جانا بلاغ إن بينكم خونة… <b>{agentCountFor(filled.length)}</b> من أصل{" "}
             <b>{filled.length}</b> عملاء شغّالين مع استخبارات خارجية.
             <br />
             كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.
             <br />
             عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.
+          </div>
+          <div className="telegram-foot">
+            <span className="telegram-sig">من: الراس الكبير</span>
+            <span className="wax" aria-hidden="true">۞</span>
           </div>
         </div>
         <div className="spacer" />
@@ -64,17 +75,18 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
               className="input"
               value={n}
               placeholder={`اسم اللاعب ${i + 1}`}
+              aria-label={`اسم اللاعب ${i + 1}`}
               onChange={(e) => updateName(i, e.target.value)}
             />
             {names.length > MIN_PLAYERS && (
-              <button className="icon-btn" onClick={() => removeName(i)} aria-label="حذف">
+              <button className="icon-btn" onClick={() => removeName(i)} aria-label={`حذف اللاعب ${i + 1}`}>
                 ✕
               </button>
             )}
           </div>
         ))}
         {names.length < MAX_PLAYERS && (
-          <div className="player-row add" onClick={addRow}>
+          <div className="player-row add" onClick={addRow} aria-label="أضف لاعب" {...activatable(addRow)}>
             + أضف لاعب
           </div>
         )}
