@@ -136,11 +136,13 @@ body {
 }
 
 .card {
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(255, 240, 214, 0.05), rgba(0, 0, 0, 0.05)),
+    var(--surface);
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 18px;
-  box-shadow: 0 6px 18px #00000033;
+  box-shadow: 0 8px 22px #00000044, inset 0 1px 0 rgba(255, 240, 214, 0.1),
+    inset 0 0 0 1px rgba(217, 184, 138, 0.07);
 }
 
 .btn {
@@ -282,7 +284,8 @@ body {
   font-size: 36px;
   font-weight: 700;
   border: 1px solid #00000033;
-  box-shadow: inset 0 0 40px #00000033;
+  box-shadow: inset 0 0 40px #00000033, inset 0 1px 0 rgba(255, 240, 214, 0.14),
+    0 8px 22px #00000044;
 }
 .team-banner.loyal {
   background: linear-gradient(160deg, #46582f, #5c6e3a);
@@ -299,7 +302,8 @@ body {
   gap: 10px;
 }
 .choice {
-  background: var(--surface-2);
+  background: linear-gradient(180deg, rgba(255, 240, 214, 0.04), rgba(0, 0, 0, 0.06)),
+    var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px 10px;
@@ -307,9 +311,12 @@ body {
   font-weight: 700;
   cursor: pointer;
   font-size: 15px;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 214, 0.08), 0 3px 8px #00000033;
+  transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .choice:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
+  box-shadow: inset 0 2px 5px #00000055;
 }
 .choice.selected {
   border-color: var(--sand);
@@ -398,3 +405,12 @@ body {
 .stamp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-15deg);padding:3px 12px;border:3px solid var(--maroon);border-radius:6px;color:#e79b8d;font-weight:800;font-size:19px;letter-spacing:1px;background:rgba(42,29,18,.45);box-shadow:inset 0 0 0 2px rgba(138,59,46,.3);text-shadow:0 1px 0 rgba(0,0,0,.4);white-space:nowrap;opacity:.94;animation:stampIn .45s cubic-bezier(.2,1.4,.4,1) both;}
 @keyframes stampIn{0%{opacity:0;transform:translate(-50%,-50%) rotate(-15deg) scale(2.4);}60%{opacity:.94;}100%{opacity:.94;transform:translate(-50%,-50%) rotate(-15deg) scale(1);}}
 .results-victory{display:flex;flex-direction:column;align-items:center;gap:8px;}
+/* ===== Phase transitions ===== */
+.phase{flex:1;display:flex;flex-direction:column;min-height:0;animation:phaseIn .32s cubic-bezier(.16,.84,.24,1) both;}
+@keyframes phaseIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@media (prefers-reduced-motion: reduce){
+  .phase{animation:none;}
+  .stamp{animation:none;}
+  .scroll .paper{animation:none;max-height:none;}
+  .btn.hold .hold-fill{transition:none;}
+}

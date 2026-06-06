@@ -29,7 +29,7 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
   background-position:0 0,8px 0,8px -8px,0 8px;background-size:16px 16px;box-shadow:inset 0 0 0 1px #00000022;}
 .title{text-align:center;font-family:var(--display);font-size:34px;font-weight:700;letter-spacing:.5px;color:var(--sand);text-shadow:0 2px 0 #0000004d;line-height:1.2;}
 .subtitle{text-align:center;color:var(--muted);margin-top:2px;font-size:14px;}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 6px 18px #00000033;}
+.card{background:linear-gradient(180deg,rgba(255,240,214,.05),rgba(0,0,0,.05)),var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 8px 22px #00000044,inset 0 1px 0 rgba(255,240,214,.1),inset 0 0 0 1px rgba(217,184,138,.07);}
 .btn{appearance:none;border:none;border-radius:14px;padding:16px 18px;font-size:18px;font-weight:700;font-family:inherit;color:#2a1d12;background:linear-gradient(180deg,#e3c79b,var(--sand));cursor:pointer;width:100%;transition:transform .06s ease,opacity .15s ease;box-shadow:0 4px 0 #00000033;}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #00000033;}
 .btn:disabled{opacity:.4;cursor:not-allowed;}
@@ -53,11 +53,12 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .pill.loyal{background:rgba(92,110,58,.25);color:#b6cf86;}
 .pill.agent{background:rgba(138,59,46,.28);color:#e79b8d;}
 .pill.neutral{background:var(--surface-2);color:var(--muted);border:1px solid var(--border);}
-.team-banner{border-radius:16px;padding:26px 18px;text-align:center;font-family:var(--display);font-size:36px;font-weight:700;border:1px solid #00000033;box-shadow:inset 0 0 40px #00000033;}
+.team-banner{border-radius:16px;padding:26px 18px;text-align:center;font-family:var(--display);font-size:36px;font-weight:700;border:1px solid #00000033;box-shadow:inset 0 0 40px #00000033,inset 0 1px 0 rgba(255,240,214,.14),0 8px 22px #00000044;}
 .team-banner.loyal{background:linear-gradient(160deg,#46582f,#5c6e3a);color:#eaf6cf;}
 .team-banner.agent{background:linear-gradient(160deg,#6e2c22,#8a3b2e);color:#ffe2db;}
 .choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.choice{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;font-weight:700;cursor:pointer;font-size:15px;}
+.choice{background:linear-gradient(180deg,rgba(255,240,214,.04),rgba(0,0,0,.06)),var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;font-weight:700;cursor:pointer;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,240,214,.08),0 3px 8px #00000033;transition:transform .08s ease,border-color .12s ease,box-shadow .12s ease;}
+.choice:active{transform:scale(.97);box-shadow:inset 0 2px 5px #00000055;}
 .choice:active{transform:scale(.98);}
 .result-row{display:flex;align-items:flex-start;gap:12px;border-radius:12px;padding:12px 14px;border:1px solid var(--border);}
 .result-row.win{background:rgba(92,110,58,.18);border-color:rgba(92,110,58,.5);}
@@ -118,6 +119,10 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .stamp{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-15deg);padding:3px 12px;border:3px solid #8a3b2e;border-radius:6px;color:#e79b8d;font-weight:800;font-size:19px;letter-spacing:1px;background:rgba(42,29,18,.45);box-shadow:inset 0 0 0 2px rgba(138,59,46,.3);text-shadow:0 1px 0 rgba(0,0,0,.4);white-space:nowrap;opacity:.94;animation:stampIn .45s cubic-bezier(.2,1.4,.4,1) both;}
 @keyframes stampIn{0%{opacity:0;transform:translate(-50%,-50%) rotate(-15deg) scale(2.4);}60%{opacity:.94;}100%{opacity:.94;transform:translate(-50%,-50%) rotate(-15deg) scale(1);}}
 .results-victory{display:flex;flex-direction:column;align-items:center;gap:8px;}
+
+.phase-enter{animation:phaseIn .32s cubic-bezier(.16,.84,.24,1) both;}
+@keyframes phaseIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+@media (prefers-reduced-motion: reduce){.phase-enter{animation:none;}.stamp{animation:none;}.scroll .paper{animation:none;max-height:none;}}
 </style>
 </head>
 <body>
@@ -333,8 +338,10 @@ function avColor(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return
 function avatar(n,size){size=size||38;return `<span class="avatar" style="width:${size}px;height:${size}px;background:${avColor(n)};font-size:${Math.round(size*0.44)}px">${esc((n.trim()[0])||"؟")}</span>`;}
 const gameEl = () => document.getElementById("game");
 
+let _lastPhase = null;
 function render(){
   const root = gameEl();
+  const _phase = G ? G.phase : "names";
   // background art (with title) stays on through the whole game
   { const _a=document.querySelector(".app"); if(_a) _a.classList.toggle("ingame", !!G); }
   if (!G){ root.innerHTML = namesScreen(); return; }
@@ -346,6 +353,7 @@ function render(){
     case "voting":      root.innerHTML = votingScreen(); break;
     case "results":     root.innerHTML = resultsScreen(); break;
   }
+  if (_phase !== _lastPhase){ _lastPhase = _phase; root.classList.remove("phase-enter"); void root.offsetWidth; root.classList.add("phase-enter"); }
 }
 
 function passGate(name, note, actReady, top){
