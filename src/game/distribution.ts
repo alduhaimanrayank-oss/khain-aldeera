@@ -148,14 +148,31 @@ export interface DealResult {
   agentCount: number;
 }
 
-/** Deal a full round: assign teams, then cards (المنقلب flips applied first). */
-export function dealRound(names: string[], rng: Rng): DealResult {
+/**
+ * Min/max custom agent count the host may pick: at least 1 agent and at least
+ * 1 loyalist must exist.
+ */
+export function agentCountBounds(n: number): { min: number; max: number } {
+  return { min: 1, max: Math.max(1, n - 1) };
+}
+
+/**
+ * Deal a full round: assign teams, then cards (المنقلب flips applied first).
+ * `agentCountOverride` lets the host pick the number of عملاء (else round(n/3)).
+ */
+export function dealRound(
+  names: string[],
+  rng: Rng,
+  agentCountOverride?: number,
+): DealResult {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
     throw new Error(`عدد اللاعبين لازم بين ${MIN_PLAYERS} و ${MAX_PLAYERS}`);
   }
 
-  const agentCount = agentCountFor(n);
+  const { min, max } = agentCountBounds(n);
+  const agentCount =
+    agentCountOverride != null ? clamp(Math.round(agentCountOverride), min, max) : agentCountFor(n);
   const teamPool: Team[] = [
     ...Array<Team>(agentCount).fill("agents"),
     ...Array<Team>(n - agentCount).fill("loyalists"),
@@ -169,6 +186,25 @@ export function dealRound(names: string[], rng: Rng): DealResult {
   }));
 
   const cardTypes = dealCardTypes(n, rng);
+
+  // Guard: a المنقلب must never be the SOLE member of its team — flipping it
+  // would empty a team (0 agents/loyalists), breaking the game & info cards.
+  // If so, relocate the المنقلب card to a slot on a team that has ≥2 members.
+  const mi = cardTypes.indexOf("munqalib");
+  if (mi >= 0) {
+    const t = teams[mi];
+    const teamSize = teams.filter((x) => x === t).length;
+    if (teamSize === 1) {
+      const j = teams.findIndex(
+        (_, idx) => idx !== mi && teams.filter((y) => y === teams[idx]).length >= 2,
+      );
+      if (j >= 0) {
+        const tmp = cardTypes[mi];
+        cardTypes[mi] = cardTypes[j];
+        cardTypes[j] = tmp;
+      }
+    }
+  }
 
   // Effective team starts equal to assigned team; المنقلب flips it before
   // any info card (خبر/صِيدَة/خصمين) reads teams — so that info stays true.

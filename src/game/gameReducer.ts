@@ -3,7 +3,7 @@ import { dealRound, randomSeed } from "./distribution";
 import { createRng } from "./rng";
 
 export type Action =
-  | { kind: "deal"; names: string[] }
+  | { kind: "deal"; names: string[]; agentCount?: number }
   | { kind: "nextReveal" }
   | { kind: "goOperations" }
   | { kind: "nextOp" }
@@ -18,15 +18,21 @@ export function initialState(): GameState {
   return { phase: "names", players: [], agentCount: 0, revealIndex: 0, jailedId: undefined };
 }
 
-function deal(names: string[]): GameState {
-  const { players, agentCount } = dealRound(names, createRng(randomSeed()));
-  return { phase: "teamReveal", players, agentCount, revealIndex: 0, jailedId: undefined };
+function deal(names: string[], agentCount?: number): GameState {
+  const dealt = dealRound(names, createRng(randomSeed()), agentCount);
+  return {
+    phase: "teamReveal",
+    players: dealt.players,
+    agentCount: dealt.agentCount,
+    revealIndex: 0,
+    jailedId: undefined,
+  };
 }
 
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.kind) {
     case "deal":
-      return deal(action.names);
+      return deal(action.names, action.agentCount);
 
     case "nextReveal": {
       const last = state.revealIndex >= state.players.length - 1;
@@ -77,7 +83,8 @@ export function reducer(state: GameState, action: Action): GameState {
       };
 
     case "playAgainSameNames":
-      return deal(state.players.map((p) => p.name));
+      // keep the same number of عملاء the host chose for this game
+      return deal(state.players.map((p) => p.name), state.agentCount);
 
     case "newGame":
       return initialState();

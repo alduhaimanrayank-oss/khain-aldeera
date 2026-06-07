@@ -165,6 +165,27 @@ describe("QA — 50 narrated playthroughs", () => {
   });
 });
 
+describe("QA — custom agent count", () => {
+  it("respects the override and never empties a team (incl. عملاء=1)", () => {
+    for (let n = 5; n <= 10; n++) {
+      for (let a = 1; a <= n - 1; a++) {
+        for (let s = 0; s < 40; s++) {
+          const { players, agentCount } = dealRound(NAMES.slice(0, n), createRng(s * 13 + a * 7 + n), a);
+          expect(agentCount).toBe(a);
+          expect(players.filter((p) => p.originalTeam === "agents")).toHaveLength(a);
+          // المنقلب guard: both EFFECTIVE teams stay non-empty
+          expect(players.filter((p) => p.team === "agents").length).toBeGreaterThanOrEqual(1);
+          expect(players.filter((p) => p.team === "loyalists").length).toBeGreaterThanOrEqual(1);
+          for (const p of players) {
+            if (p.card.type === "sayda") expect(teamOf(players, p.card.pair[0])).toBe(teamOf(players, p.card.pair[1]));
+            if (p.card.type === "khasmain") expect(teamOf(players, p.card.pair[0])).not.toBe(teamOf(players, p.card.pair[1]));
+          }
+        }
+      }
+    }
+  });
+});
+
 describe("QA — explicit edge cases", () => {
   const P = (name: string, team: Team, card: Player["card"]): Player => ({ id: name, name, team, originalTeam: team, card });
   const w = (r: ReturnType<typeof computeResults>, id: string) => r.results.find((x) => x.playerId === id)!.won;

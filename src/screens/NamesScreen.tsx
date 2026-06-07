@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Action } from "../game/gameReducer";
-import { MAX_PLAYERS, MIN_PLAYERS, agentCountFor } from "../game/distribution";
+import { MAX_PLAYERS, MIN_PLAYERS, agentCountFor, agentCountBounds } from "../game/distribution";
 import { Emblems } from "./Emblems";
 import { activatable } from "./a11y";
 
@@ -9,6 +9,7 @@ type Step = "intro" | "slots" | "explain";
 export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
   const [step, setStep] = useState<Step>("intro");
   const [names, setNames] = useState<string[]>(["", "", "", "", ""]);
+  const [agentsOverride, setAgentsOverride] = useState<number | null>(null);
 
   const filled = names.map((n) => n.trim()).filter(Boolean);
 
@@ -39,8 +40,11 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
     );
   }
 
-  // ---- Explain: rules + team logos ----
+  // ---- Explain: rules + team logos + agent-count control ----
   if (step === "explain") {
+    const bounds = agentCountBounds(filled.length);
+    const agents = Math.min(Math.max(agentsOverride ?? agentCountFor(filled.length), bounds.min), bounds.max);
+    const loyals = filled.length - agents;
     return (
       <div className="col" style={{ flex: 1 }}>
         <div className="telegram" role="note" aria-label="برقية من الراس الكبير">
@@ -51,8 +55,8 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
             <span className="telegram-tag">سري للغاية</span>
           </div>
           <div className="telegram-body">
-            جانا بلاغ إن بينكم خونة… <b>{agentCountFor(filled.length)}</b> من أصل{" "}
-            <b>{filled.length}</b> عملاء شغّالين مع استخبارات خارجية.
+            جانا بلاغ إن بينكم خونة… <b>{agents}</b> من أصل <b>{filled.length}</b> عملاء شغّالين مع
+            استخبارات خارجية.
             <br />
             كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.
             <br />
@@ -63,9 +67,37 @@ export function NamesScreen({ dispatch }: { dispatch: (a: Action) => void }) {
             <span className="wax" aria-hidden="true">۞</span>
           </div>
         </div>
+
+        <div className="stepper" role="group" aria-label="عدد العملاء">
+          <button
+            className="step-btn"
+            onClick={() => setAgentsOverride(Math.max(bounds.min, agents - 1))}
+            disabled={agents <= bounds.min}
+            aria-label="أنقص عميل"
+          >
+            −
+          </button>
+          <div className="step-val">
+            <span className="agent">العملاء {agents}</span>
+            <span className="muted"> · </span>
+            <span className="loyal">الجماعة {loyals}</span>
+          </div>
+          <button
+            className="step-btn"
+            onClick={() => setAgentsOverride(Math.min(bounds.max, agents + 1))}
+            disabled={agents >= bounds.max}
+            aria-label="زِد عميل"
+          >
+            +
+          </button>
+        </div>
+
         <div className="spacer" />
         <Emblems />
-        <button className="btn" onClick={() => dispatch({ kind: "deal", names: filled })}>
+        <button
+          className="btn"
+          onClick={() => dispatch({ kind: "deal", names: filled, agentCount: agents })}
+        >
           ابدأ
         </button>
       </div>

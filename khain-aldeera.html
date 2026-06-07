@@ -162,6 +162,14 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .coin-drop{animation:coinDrop .4s cubic-bezier(.2,1.1,.4,1) both;}
 @keyframes coinDrop{from{opacity:0;transform:translateY(-14px) scale(.8);}to{opacity:1;transform:translateY(0) scale(1);}}
 @media (prefers-reduced-motion: reduce){.coin-drop{animation:none;}}
+
+.stepper{display:flex;align-items:center;justify-content:center;gap:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:10px 14px;box-shadow:inset 0 1px 0 rgba(255,240,214,.06);}
+.step-btn{appearance:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:linear-gradient(180deg,#e3c79b,var(--sand));color:#2a1d12;font-size:24px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto;}
+.step-btn:active{transform:translateY(1px);}
+.step-btn:disabled{opacity:.35;cursor:not-allowed;}
+.step-val{font-size:17px;font-weight:700;min-width:150px;text-align:center;}
+.step-val .agent{color:#e79b8d;}
+.step-val .loyal{color:#b6cf86;}
 </style>
 </head>
 <body>
@@ -226,11 +234,14 @@ const pick = a => a[randInt(a.length)];
 function pickW(entries){ const tot=entries.reduce((s,e)=>s+e[1],0); let r=rng()*tot; for(const [v,w] of entries){ r-=w; if(r<0) return v; } return entries[entries.length-1][0]; }
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n));
 const agentCountFor = n => Math.round(n/3);
+const agentCountBounds = n => ({ min:1, max:Math.max(1,n-1) });
+let agentsOverride = null;
 
 // ---- deal a round ----
-function dealRound(names){
+function dealRound(names, agentOverride){
   const n = names.length;
-  const agentCount = agentCountFor(n);
+  const b = agentCountBounds(n);
+  const agentCount = agentOverride!=null ? clamp(Math.round(agentOverride), b.min, b.max) : agentCountFor(n);
   const pool = Array(agentCount).fill("agents").concat(Array(n-agentCount).fill("loyalists"));
   const teams = shuffle(pool);
   const skel = names.map((name,i)=>({ id:"p"+i, name, team:teams[i] }));
@@ -252,6 +263,7 @@ function dealRound(names){
   // distinct revealed types (no duplicates)
   shuffle(REVEALED_TYPES).slice(0, r).forEach(x => types.push(x));
   types = shuffle(types);
+  { const mi = types.indexOf("munqalib"); if(mi>=0){ const tt=teams[mi]; if(teams.filter(x=>x===tt).length===1){ const j=teams.findIndex((_,idx)=>idx!==mi && teams.filter(y=>y===teams[idx]).length>=2); if(j>=0){ const tmp=types[mi]; types[mi]=types[j]; types[j]=tmp; } } } }
 
   const eff = {};
   skel.forEach((s,i)=>{ eff[s.id] = types[i]==="munqalib" ? opposite(s.team) : s.team; });
@@ -440,7 +452,10 @@ function namesScreen(){
     return `<div class="col" style="flex:1"><div class="spacer"></div><button class="btn" data-act="startNames">ابدأ</button></div>`;
   }
   if (step==="explain"){
-    return `<div class="col" style="flex:1"><div class="telegram" role="note" aria-label="برقية من الراس الكبير"><div class="telegram-head"><span class="telegram-title"><span aria-hidden="true">📨</span> برقية عاجلة</span><span class="telegram-tag">سري للغاية</span></div><div class="telegram-body">جانا بلاغ إن بينكم خونة… <b>${agentCountFor(filled.length)}</b> من أصل <b>${filled.length}</b> عملاء شغّالين مع استخبارات خارجية.<br>كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.<br>عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.</div><div class="telegram-foot"><span class="telegram-sig">من: الراس الكبير</span><span class="wax" aria-hidden="true">۞</span></div></div><div class="spacer"></div>${EMBLEMS}<button class="btn" data-act="start">ابدأ</button></div>`;
+    const b = agentCountBounds(filled.length);
+    const agents = clamp(agentsOverride==null?agentCountFor(filled.length):agentsOverride, b.min, b.max);
+    const loyals = filled.length - agents;
+    return `<div class="col" style="flex:1"><div class="telegram" role="note" aria-label="برقية من الراس الكبير"><div class="telegram-head"><span class="telegram-title"><span aria-hidden="true">📨</span> برقية عاجلة</span><span class="telegram-tag">سري للغاية</span></div><div class="telegram-body">جانا بلاغ إن بينكم خونة… <b>${agents}</b> من أصل <b>${filled.length}</b> عملاء شغّالين مع استخبارات خارجية.<br>كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه.<br>عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.</div><div class="telegram-foot"><span class="telegram-sig">من: الراس الكبير</span><span class="wax" aria-hidden="true">۞</span></div></div><div class="stepper" role="group" aria-label="عدد العملاء"><button class="step-btn" data-act="agentsDec" ${agents<=b.min?"disabled":""} aria-label="أنقص عميل">−</button><div class="step-val"><span class="agent">العملاء ${agents}</span><span class="muted"> · </span><span class="loyal">الجماعة ${loyals}</span></div><button class="step-btn" data-act="agentsInc" ${agents>=b.max?"disabled":""} aria-label="زِد عميل">+</button></div><div class="spacer"></div>${EMBLEMS}<button class="btn" data-act="start">ابدأ</button></div>`;
   }
   const norm = s => s.trim().replace(/\s+/g," ").toLowerCase();
   const nf = names.map(norm).filter(Boolean);
@@ -648,8 +663,8 @@ function resultsScreen(){
 }
 
 // ===================== actions =====================
-function startDeal(nameList){
-  const { players, agentCount } = dealRound(nameList);
+function startDeal(nameList, agentOverride){
+  const { players, agentCount } = dealRound(nameList, agentOverride);
   G = { phase:"teamReveal", players, agentCount, revealIndex:0, jailedId:undefined, voteCounts:undefined };
   UI = { ready:false };
   render();
@@ -664,10 +679,18 @@ function handle(act, id, i){
       break;
     }
     case "removePlayer": names.splice(+i,1); render(); break;
+    case "agentsDec":
+    case "agentsInc": {
+      const fl = names.map(n=>n.trim()).filter(Boolean).length;
+      const b = agentCountBounds(fl);
+      const cur = clamp(agentsOverride==null?agentCountFor(fl):agentsOverride, b.min, b.max);
+      agentsOverride = clamp(cur + (act==="agentsInc"?1:-1), b.min, b.max);
+      render(); break;
+    }
     case "start": {
       const filled = names.map(n=>n.trim()).filter(Boolean);
       if (filled.length<MIN || filled.length>MAX) return;
-      startDeal(filled);
+      startDeal(filled, agentsOverride);
       break;
     }
     case "revealReady": UI.ready = true; render(); break;
@@ -708,8 +731,8 @@ function handle(act, id, i){
     }
 
     case "resultsFull": UI.resultsStage="full"; render(); break;
-    case "playAgain": startDeal(G.players.map(p=>p.name)); break;
-    case "newGame": G=null; step="intro"; names=["","","","",""]; UI={}; render(); break;
+    case "playAgain": startDeal(G.players.map(p=>p.name), G.agentCount); break;
+    case "newGame": G=null; step="intro"; names=["","","","",""]; UI={}; agentsOverride=null; render(); break;
   }
 }
 
