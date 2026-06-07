@@ -153,6 +153,11 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .reveal-line{font-family:var(--display);font-size:26px;font-weight:700;color:var(--sand);margin-top:6px;min-height:34px;opacity:.5;}
 .reveal-line.show{opacity:1;color:#f6e6c8;text-shadow:0 2px 10px #00000088;}
 @media (prefers-reduced-motion: reduce){.coin{transition:none!important;}}
+.reveal-coin{display:flex;justify-content:center;margin:6px 0 2px;}
+.reveal-coin .team-coin{filter:drop-shadow(0 6px 16px #000000bb);}
+.team-title{text-align:center;font-family:var(--display);font-size:42px;font-weight:700;line-height:1.1;}
+.team-title.loyal{color:#b6cf86;}
+.team-title.agent{color:#e79b8d;}
 </style>
 </head>
 <body>
@@ -474,9 +479,9 @@ function teamRevealScreen(){
   const fellowAgents = G.players.filter(x=>x.id!==p.id && x.originalTeam==="agents").map(x=>x.name);
   if (!UI.ready) return passGate(p.name, "بتشوف فريقك بس. لا أحد ثاني يطّلع.", "revealReady", "");
   return `<div class="col" style="flex:1">
-    <div class="center">${coin(team,150)}</div>
+    <div class="reveal-coin">${coin(team,190)}</div>
     <div class="center muted">${esc(p.name)}</div>
-    <div class="team-banner ${loyal?"loyal":"agent"}">${TEAM_LABEL[team]}</div>
+    <div class="team-title ${loyal?"loyal":"agent"}">${TEAM_LABEL[team]}</div>
     <div class="card center">
       <div class="big">${TEAM_GOAL[team]}</div>
       <div class="note" style="margin-top:8px">${loyal ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."}</div>

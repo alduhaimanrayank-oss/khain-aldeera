@@ -35,11 +35,11 @@ export function TeamRevealScreen({ state, dispatch }: Props) {
 
   return (
     <div className="col" style={{ flex: 1 }}>
-      <div className="center">
-        <TeamEmblem team={team} size={150} />
+      <div className="reveal-coin">
+        <TeamEmblem team={team} size={190} />
       </div>
       <div className="center muted">{player.name}</div>
-      <div className={`team-banner ${loyal ? "loyal" : "agent"}`}>{TEAM_LABEL[team]}</div>
+      <div className={`team-title ${loyal ? "loyal" : "agent"}`}>{TEAM_LABEL[team]}</div>
       <div className="card center">
         <div className="big">{TEAM_GOAL[team]}</div>
         <div className="note" style={{ marginTop: 8 }}>

@@ -408,6 +408,11 @@ body {
 .results-victory{display:flex;flex-direction:column;align-items:center;gap:8px;}
 /* ===== Team medallion coins ===== */
 .team-coin{display:block;border-radius:50%;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 4px 9px #000000aa);}
+.reveal-coin{display:flex;justify-content:center;margin:6px 0 2px;}
+.reveal-coin .team-coin{filter:drop-shadow(0 6px 16px #000000bb);}
+.team-title{text-align:center;font-family:var(--display);font-size:42px;font-weight:700;line-height:1.1;}
+.team-title.loyal{color:#b6cf86;}
+.team-title.agent{color:#e79b8d;}
 .result-row .team-coin{flex:0 0 auto;align-self:center;}
 /* coin-flip suspense */
 .coin-flip-stage{display:flex;justify-content:center;align-items:center;position:relative;}
