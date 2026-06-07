@@ -155,6 +155,12 @@ export function ResultsScreen({ state, dispatch }: Props) {
         </div>
       )}
 
+      {winners.length === 0 && round.winningTeam !== "none" && (
+        <div className="card center note">
+          الجولة راحت {TEAM_LABEL[round.winningTeam]}، بس ما حقّق ولا لاعب فوزه الشخصي هالمرة.
+        </div>
+      )}
+
       {losers.length > 0 && (
         <div className="col">
           <div className="big" style={{ color: "#ef8276" }}>الخسرانين</div>

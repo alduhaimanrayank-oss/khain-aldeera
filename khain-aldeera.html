@@ -633,7 +633,7 @@ function resultsScreen(){
   };
   const winners = round.results.filter(r=>r.won);
   const losers  = round.results.filter(r=>!r.won);
-  const winnersBlock = winners.length ? `<div class="col"><div class="big" style="color:#6fd49a">الفايزين 🏆</div>${winners.map(row).join("")}</div>` : "";
+  const winnersBlock = winners.length ? `<div class="col"><div class="big" style="color:#6fd49a">الفايزين 🏆</div>${winners.map(row).join("")}</div>` : (round.winningTeam!=="none" ? `<div class="card center note">الجولة راحت ${TEAM_LABEL[round.winningTeam]}، بس ما حقّق ولا لاعب فوزه الشخصي هالمرة.</div>` : "");
   const losersBlock  = losers.length  ? `<div class="col"><div class="big" style="color:#ef8276">الخسرانين</div>${losers.map(row).join("")}</div>` : "";
 
   return `<div class="col" style="flex:1">
