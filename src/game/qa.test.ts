@@ -186,6 +186,60 @@ describe("QA — custom agent count", () => {
   });
 });
 
+describe("QA — agents = 1 and 2 (exhaustive)", () => {
+  it("every jail target (and a tie) resolves correctly at 1 and 2 agents, n=5..10", () => {
+    let games = 0;
+    let resolutions = 0;
+    const weird = { zeroWinners: 0, teamWonNoMember: 0, effShifted: 0 };
+    for (const a of [1, 2]) {
+      for (let n = 5; n <= 10; n++) {
+        for (let s = 0; s < 25; s++) {
+          const { players, agentCount } = dealRound(NAMES.slice(0, n), createRng(s * 31 + a * 1000 + n), a);
+          games++;
+          expect(agentCount).toBe(a);
+          // effective agent count may differ from original if a المنقلب defected
+          const effAgents = players.filter((p) => p.team === "agents").length;
+          if (effAgents !== a) weird.effShifted++;
+          expect(effAgents).toBeGreaterThanOrEqual(1);
+          expect(players.filter((p) => p.team === "loyalists").length).toBeGreaterThanOrEqual(1);
+
+          for (const target of [...players.map((p) => p.id), null]) {
+            resolutions++;
+            const r = computeResults(players, target);
+            const jailed = players.find((p) => p.id === target) ?? null;
+            const spoiled = jailed?.card.type === "intihari";
+            const wt = spoiled ? "none" : target == null ? "agents" : teamOf(players, target) === "agents" ? "loyalists" : "agents";
+            expect(r.winningTeam).toBe(wt);
+            expect(r.results).toHaveLength(n);
+            const won = new Map(r.results.map((x) => [x.playerId, x.won]));
+            for (const p of players) {
+              const wn = won.get(p.id)!;
+              const c = p.card;
+              if (c.type === "shakhsana") expect(wn).toBe(target != null && c.targetId === target);
+              else if (c.type === "intihari") expect(wn).toBe(target != null && p.id === target);
+              else if (c.type === "habib") {
+                const bel = players.find((x) => x.id === c.belovedId)!;
+                if (bel.card.type !== "habib") expect(wn).toBe(won.get(bel.id)!);
+              } else expect(wn).toBe(!spoiled && p.team === wt);
+            }
+            const winners = r.results.filter((x) => x.won);
+            if (winners.length === 0) weird.zeroWinners++;
+            if (r.winningTeam !== "none") {
+              const memberWon = players.some(
+                (p) => p.team === r.winningTeam && !isConditionalWin(p.card.type) && won.get(p.id),
+              );
+              if (!memberWon) weird.teamWonNoMember++;
+            }
+          }
+        }
+      }
+    }
+    // eslint-disable-next-line no-console
+    console.log(`\n=== agents 1&2: ${games} deals, ${resolutions} jail-resolutions checked ===\n` + JSON.stringify(weird));
+    expect(games).toBe(2 * 6 * 25);
+  });
+});
+
 describe("QA — explicit edge cases", () => {
   const P = (name: string, team: Team, card: Player["card"]): Player => ({ id: name, name, team, originalTeam: team, card });
   const w = (r: ReturnType<typeof computeResults>, id: string) => r.results.find((x) => x.playerId === id)!.won;
@@ -225,6 +279,43 @@ describe("QA — explicit edge cases", () => {
     const agt = P("G", "agents", { type: "khabar", aboutPlayerId: "F", aboutTeam: "loyalists" });
     expect(w(computeResults([flip, agt], agt.id), "F")).toBe(true); // agent jailed → loyalists win → flip(new loyalist) wins
     expect(w(computeResults([flip, agt], "F"), "F")).toBe(false);
+  });
+
+  it("1 agent: jailing the lone agent → loyalists win; jailing a loyalist → agents win", () => {
+    const A = P("A", "agents", { type: "khabar", aboutPlayerId: "B", aboutTeam: "loyalists" });
+    const B = P("B", "loyalists", { type: "sayda", pair: ["C", "D"], sharedTeam: "loyalists" });
+    const C = P("C", "loyalists", { type: "khasmain", pair: ["A", "B"] });
+    const D = P("D", "loyalists", { type: "khabar", aboutPlayerId: "A", aboutTeam: "agents" });
+    const E = P("E", "loyalists", { type: "sudfa", chosenId: "A" });
+    const ps = [A, B, C, D, E];
+    expect(computeResults(ps, "A").winningTeam).toBe("loyalists"); // lone agent jailed
+    expect(w(computeResults(ps, "A"), "A")).toBe(false);
+    const rL = computeResults(ps, "C"); // a loyalist jailed
+    expect(rL.winningTeam).toBe("agents");
+    expect(w(rL, "A")).toBe(true); // the lone agent still wins his round
+  });
+
+  it("1 agent who is انتحاري and jailed → spoiler (no team wins)", () => {
+    const A = P("A", "agents", { type: "intihari" });
+    const B = P("B", "loyalists", { type: "khabar", aboutPlayerId: "A", aboutTeam: "agents" });
+    const C = P("C", "loyalists", { type: "sayda", pair: ["B", "D"], sharedTeam: "loyalists" });
+    const D = P("D", "loyalists", { type: "khasmain", pair: ["A", "B"] });
+    const E = P("E", "loyalists", { type: "khabar", aboutPlayerId: "A", aboutTeam: "agents" });
+    const r = computeResults([A, B, C, D, E], "A");
+    expect(r.winningTeam).toBe("none");
+    expect(w(r, "A")).toBe(true);
+    [B, C, D, E].forEach((p) => expect(w(r, p.id)).toBe(false));
+  });
+
+  it("2 agents both holding unmet conditionals → team wins but zero individual winners", () => {
+    const A = P("A", "agents", { type: "shakhsana", targetId: "D" }); // target (D) NOT jailed
+    const B = P("B", "agents", { type: "intihari" }); // not jailed
+    const C = P("C", "loyalists", { type: "khabar", aboutPlayerId: "A", aboutTeam: "agents" });
+    const D = P("D", "loyalists", { type: "sayda", pair: ["C", "E"], sharedTeam: "loyalists" });
+    const E = P("E", "loyalists", { type: "khasmain", pair: ["A", "C"] });
+    const r = computeResults([A, B, C, D, E], "C"); // jail a loyalist → agents "win"
+    expect(r.winningTeam).toBe("agents");
+    expect(r.results.filter((x) => x.won)).toHaveLength(0); // ...but nobody personally won
   });
 
   it("حبيب chain resolves through to the end", () => {
