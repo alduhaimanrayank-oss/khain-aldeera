@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GameState, PlayerResult, isConditionalWin } from "../types";
 import { Action } from "../game/gameReducer";
 import { computeResults } from "../game/winComputation";
@@ -28,27 +28,46 @@ export function ResultsScreen({ state, dispatch }: Props) {
   const jailed = state.players.find((p) => p.id === jailedId) ?? null;
   const byId = new Map(state.players.map((p) => [p.id, p]));
 
-  // Suspense: spin the coin for the jailed player first, then show full results.
+  // Suspense: stamp the jailed name first, then spin the coin, then full results.
   const [stage, setStage] = useState<"flip" | "full">(jailed ? "flip" : "full");
+  const [coinStart, setCoinStart] = useState(false);
   const [landed, setLanded] = useState(false);
+
+  // After the «تم القبض» stamp slams onto the name, drop the coin in and spin it.
+  useEffect(() => {
+    if (stage !== "flip" || !jailed) return;
+    const t = window.setTimeout(() => setCoinStart(true), 1200);
+    return () => window.clearTimeout(t);
+  }, [stage, jailed]);
 
   // ---- Coin-flip suspense reveal of the jailed player's agency ----
   if (stage === "flip" && jailed) {
     return (
       <div className="col" style={{ flex: 1, justifyContent: "center", textAlign: "center" }}>
         <JailedName name={jailed.name} />
-        <div className={`reveal-line ${landed ? "show" : ""}`}>
+        <div
+          className={`reveal-line ${landed ? "show" : ""}`}
+          style={{ visibility: coinStart ? "visible" : "hidden" }}
+        >
           {landed ? `يشتغل لـ ${TEAM_LABEL[jailed.team]}` : "يشتغل لـ…"}
         </div>
         <div className="spacer" />
-        <div className="coin-flip-stage">
-          <CoinFlip team={jailed.team} size={210} onSettle={() => setLanded(true)} />
-        </div>
+        {coinStart && (
+          <div className="coin-flip-stage coin-drop">
+            <CoinFlip
+              team={jailed.team}
+              size={210}
+              spins={8}
+              durationMs={4600}
+              onSettle={() => setLanded(true)}
+            />
+          </div>
+        )}
         <div className="spacer" />
         {landed ? (
           <HoldButton onComplete={() => setStage("full")}>النتيجة الكاملة</HoldButton>
         ) : (
-          <div className="note">…</div>
+          <div className="note">{coinStart ? "…" : ""}</div>
         )}
       </div>
     );

@@ -158,6 +158,10 @@ body{background:radial-gradient(130% 70% at 50% -15%,#3c2b1b 0%,transparent 60%)
 .team-title{text-align:center;font-family:var(--display);font-size:42px;font-weight:700;line-height:1.1;}
 .team-title.loyal{color:#b6cf86;}
 .team-title.agent{color:#e79b8d;}
+
+.coin-drop{animation:coinDrop .4s cubic-bezier(.2,1.1,.4,1) both;}
+@keyframes coinDrop{from{opacity:0;transform:translateY(-14px) scale(.8);}to{opacity:1;transform:translateY(0) scale(1);}}
+@media (prefers-reduced-motion: reduce){.coin-drop{animation:none;}}
 </style>
 </head>
 <body>
@@ -380,15 +384,23 @@ function maybeStartCoin(){
   if (!G || G.phase!=="results" || UI.resultsStage==="full" || UI.landed) return;
   const jailed = G.players.find(p=>p.id===G.jailedId); if(!jailed) return;
   const c = document.querySelector(".coin"); if(!c) return;
+  const stage = document.querySelector(".coin-flip-stage");
+  const line = document.querySelector(".reveal-line");
+  const loyal = jailed.team==="loyalists";
   const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finalDeg = 360*5 + (jailed.team==="loyalists"?180:0);
+  const finalDeg = 360*8 + (loyal?180:0);
   let done=false; const settle=()=>{ if(done)return; done=true; UI.landed=true; render(); };
-  if (reduce){ c.style.transform="rotateY("+(jailed.team==="loyalists"?180:0)+"deg)"; setTimeout(settle,400); return; }
-  c.style.transform="rotateY(0deg)"; void c.offsetWidth;
-  c.style.transition="transform 2.9s cubic-bezier(.11,.74,.16,1)";
-  c.style.transform="rotateY("+finalDeg+"deg)";
-  c.addEventListener("transitionend", settle, {once:true});
-  setTimeout(settle, 3200);
+  if (reduce){ c.style.transform="rotateY("+(loyal?180:0)+"deg)"; if(stage)stage.style.opacity="1"; if(line)line.style.opacity="1"; setTimeout(settle,400); return; }
+  if(stage) stage.style.opacity="0";
+  setTimeout(function(){
+    if(stage){ stage.style.opacity="1"; stage.classList.add("coin-drop"); }
+    if(line) line.style.opacity="1";
+    c.style.transform="rotateY(0deg)"; void c.offsetWidth;
+    c.style.transition="transform 4600ms cubic-bezier(.12,.7,.13,1)";
+    c.style.transform="rotateY("+finalDeg+"deg)";
+    c.addEventListener("transitionend", settle, {once:true});
+    setTimeout(settle, 5000);
+  }, 1200);
 }
 function render(){
   const root = gameEl();
@@ -601,7 +613,7 @@ function resultsScreen(){
   const tallyRows = G.players.map(p=>({ name:p.name, votes:counts[p.id]||0 })).filter(r=>r.votes>0).sort((a,b)=>b.votes-a.votes);
   if (UI.resultsStage!=="full" && jailed){
     const landed=!!UI.landed; const startDeg = landed?(jailed.team==="loyalists"?180:0):0;
-    return `<div class="col" style="flex:1;justify-content:center;text-align:center"><div class="jailed-name"><div class="huge">${esc(jailed.name)}</div><span class="stamp">تم القبض</span></div><div class="reveal-line ${landed?"show":""}">${landed?("يشتغل لـ "+TEAM_LABEL[jailed.team]):"يشتغل لـ…"}</div><div class="spacer"></div><div class="coin-flip-stage"><div class="coin-scene" style="width:210px;height:210px"><div class="coin" style="transform:rotateY(${startDeg}deg)"><img class="coin-face" src="${COIN.agents}" alt="" aria-hidden="true"><img class="coin-face back" src="${COIN.loyalists}" alt="" aria-hidden="true"></div></div></div><div class="spacer"></div>${landed?`<button class="btn hold" data-hold="resultsFull"><span class="hold-fill"></span><span class="hold-label">النتيجة الكاملة</span></button>`:`<div class="note">…</div>`}</div>`;
+    return `<div class="col" style="flex:1;justify-content:center;text-align:center"><div class="jailed-name"><div class="huge">${esc(jailed.name)}</div><span class="stamp">تم القبض</span></div><div class="reveal-line ${landed?"show":""}" style="opacity:${landed?"1":"0"}">${landed?("يشتغل لـ "+TEAM_LABEL[jailed.team]):"يشتغل لـ…"}</div><div class="spacer"></div><div class="coin-flip-stage"><div class="coin-scene" style="width:210px;height:210px"><div class="coin" style="transform:rotateY(${startDeg}deg)"><img class="coin-face" src="${COIN.agents}" alt="" aria-hidden="true"><img class="coin-face back" src="${COIN.loyalists}" alt="" aria-hidden="true"></div></div></div><div class="spacer"></div>${landed?`<button class="btn hold" data-hold="resultsFull"><span class="hold-fill"></span><span class="hold-label">النتيجة الكاملة</span></button>`:`<div class="note">…</div>`}</div>`;
   }
 
   function teamEmblem(team,size){size=size||42;const loyal=team==="loyalists";const inner=loyal?`<path d="M24 3l17 6v11c0 11-7.5 19-17 23C14.5 39 7 31 7 20V9z" fill="#eaf6cf"/>`:`<path d="M5 17c0-3 3-5 9-5 5 0 7 2 10 2s5-2 10-2c6 0 9 2 9 5 0 7-6 13-12 13-4 0-5-3-7-3s-3 3-7 3C11 30 5 24 5 17z" fill="#ffe2db"/><circle cx="16" cy="20" r="3.2" fill="#6e2c22"/><circle cx="32" cy="20" r="3.2" fill="#6e2c22"/>`;return `<div class="emblem-badge ${loyal?"loyal":"agent"}"><svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${inner}</svg></div>`;}

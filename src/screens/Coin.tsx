@@ -11,10 +11,14 @@ export function CoinFlip({
   team,
   size = 200,
   onSettle,
+  spins = 5,
+  durationMs = 2900,
 }: {
   team: Team;
   size?: number;
   onSettle?: () => void;
+  spins?: number;
+  durationMs?: number;
 }) {
   const coinRef = useRef<HTMLDivElement>(null);
   const onSettleRef = useRef(onSettle);
@@ -24,7 +28,7 @@ export function CoinFlip({
     const el = coinRef.current;
     if (!el) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const finalDeg = 360 * 5 + (team === "loyalists" ? 180 : 0);
+    const finalDeg = 360 * spins + (team === "loyalists" ? 180 : 0);
 
     let done = false;
     const settle = () => {
@@ -41,15 +45,15 @@ export function CoinFlip({
 
     el.style.transform = "rotateY(0deg)";
     void el.offsetWidth; // commit start state
-    el.style.transition = "transform 2.9s cubic-bezier(.11,.74,.16,1)";
+    el.style.transition = `transform ${durationMs}ms cubic-bezier(.12,.7,.13,1)`;
     el.style.transform = `rotateY(${finalDeg}deg)`;
     el.addEventListener("transitionend", settle, { once: true });
-    const fallback = window.setTimeout(settle, 3200); // safety if transitionend misfires
+    const fallback = window.setTimeout(settle, durationMs + 400); // safety if transitionend misfires
     return () => {
       el.removeEventListener("transitionend", settle);
       clearTimeout(fallback);
     };
-  }, [team]);
+  }, [team, spins, durationMs]);
 
   return (
     <div className="coin-scene" style={{ width: size, height: size }}>
