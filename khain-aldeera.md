@@ -17,7 +17,7 @@ These were confirmed during design. Anything marked **(ASSUMPTION)** can be flip
 - Agents ≈ one-third (round-to-nearest): 5→2, 6→2, 7→2, 8→3, 9→3, 10→3.
 - Card type is **independent of team** (fair random; agents are no likelier to hold any card).
 - **No card repeats in a round EXCEPT برقية; and the only برقية that repeats is خبر.** Concretely:
-  each of the 4 revealed types (صِيدَة/خصمين/صدفة حِرجة/اعتراف) ≤1; each special telegram
+  each of the 4 revealed types (صِيدَة/خصمين/صدفة حِرجة/نقطة تفتيش) ≤1; each special telegram
   (شخصنة/غرام/خائن/انتحاري) ≤1; **خبر** is unlimited (the filler برقية).
 - Telegram subtype weights (decide WHICH special appears when telegrams are few): خبر 35 · شخصنة 21.5 ·
   غرام 21.5 · خائن 12 · انتحاري 10.
@@ -39,7 +39,23 @@ These were confirmed during design. Anything marked **(ASSUMPTION)** can be flip
   show a new-team roster. So a loyalist→agent خائن doesn't know the other agents, and they don't know him.
 - **Operations is two-tap:** each player first sees a **cover** with the card TYPE and a one-line «what
   it does» (telegrams show «برقية» + «جتك برقية من الراس الكبير» without leaking the subtype), then taps
-  «افتح البطاقة» to see the private content.
+  «افتح العملية» to see the private content.
+- **Host-chosen agent count (NEW).** On the briefing screen a ± **stepper** lets the host pick the number
+  of العملاء for the game (e.g. 4-ضد-1, 5-ضد-2), within `[1, n-1]`. Default stays `round(n/3)`. The choice
+  is plumbed through `deal`, stored on `GameState.agentCount`, and **reused by «جولة جديدة بنفس اللاعبين»**.
+- **المنقلب singleton guard (NEW).** A خائن must never be the **sole** member of its team — flipping it
+  would empty a team (0 agents/loyalists) and break info-cards/win logic. `dealRound` relocates the خائن
+  card to a slot on a team with ≥2 members. So both teams always stay ≥1 effective, even at عملاء=1.
+- **UI overhaul (NEW), confirmed:**
+  - **Real medallion coins** are the team logos (العملاء = mask coin, الجماعة = green-glow shield coin),
+    cropped to transparent circles in `public/logo-agents.png` / `public/logo-loyalists.png`.
+  - **Results open with a coin-flip:** the jailed name gets a «تم القبض» ink-stamp first, then a two-faced
+    coin spins (~8 turns / 4.6 s) and lands on the jailed player's agency, then the full results show.
+  - Jail stamp wording is **«تم القبض»** (was «مسجون»), struck over the name itself.
+  - **No player avatars/initials** anywhere — names only.
+  - The post-operations phase is titled **«مجلس مفتوح»** (phase key stays `discussion`).
+  - **اعتراف renamed → «نقطة تفتيش»** (checkpoint); internal id stays `eteraf`.
+  - **Duplicate names are blocked:** matching names highlight + warn and «ابدأ» is disabled until unique.
 
 ---
 
@@ -102,8 +118,8 @@ both loyalists → «اثنينكم جماعة» · both agents → «اثنين
 
 ### 2.4 Choice rules
 - **شخصنة / حبيب** targets are **system-random**.
-- **صدفة حِرجة / اعتراف** — the holder **chooses** the other player **on-device during العمليات**;
-  for اعتراف the phone is handed to the chosen player to view, then passed on.
+- **صدفة حِرجة / نقطة تفتيش** (id `eteraf`) — the holder **chooses** the other player **on-device during
+  العمليات**; for نقطة تفتيش the phone is handed to the chosen player to view, then passed on.
 
 ### 2.5 خائن (المنقلب) reveal sequencing (important UX)
 The data model stores both `originalTeam` (pre-flip) and `team` (effective, post-flip).
@@ -132,25 +148,37 @@ The data model stores both `originalTeam` (pre-flip) and `team` (effective, post
 
 ## 4. Phases / UI flow
 
-1. **الأسماء (main menu)** — Najdi-alley background, big «خائن الديرة» logo title. Three steps in the one
-   component: (a) **intro** — background only + a solid **«ابدأ»**; (b) **slots** — player slots (5 by
-   default, centered) + «+ أضف لاعب» up to 10 + **«ابدأ»** enabled only when **≥5** filled; (c) **explain**
-   — the briefing «جانا بلاغ إن بينكم خونة… {agents} من أصل {n} عملاء…» with the **two team emblems**
-   (الجماعة shield / العملاء mask) at the bottom and a final **«ابدأ»** that deals the round.
-1b. **opsIntro** — after team reveal finishes, a transition screen «ندخل مرحلة العمليات» + «ابدأ».
-2. **كشف الفرق** — pass-and-play (no «لاعب X من Y» header); each player privately sees ONLY their
-   **original** team. Agents also see «العملاء اللي معك …» (fellow original agents); loyalists don't.
-3. **العمليات** — pass-and-play, **two-tap**: (a) a **cover** shows the card TYPE + a one-line «what it
-   does» (telegrams show «برقية» + «جتك برقية من الراس الكبير»), then (b) «افتح البطاقة» reveals the
-   private content and runs the operation (a sleeper *discovers* the flip here).
-4. **المجلس المفتوح** (phase key `discussion`) — board shows each player's PUBLIC card kind (telegrams all show «برقية»).
-5. **التصويت** — secret pass-and-play; each privately votes whom to jail (self-vote allowed); strict
-   plurality decides; tie at top → no one jailed.
-6. **النتائج** — jailed player + affiliation, winning team, anonymous vote tally, then **winners
-   («الفايزين») on top and losers («الخسرانين») below** — name only, with a «why» reason shown **only
-   for conditional-win holders**.
+1. **الأسماء (main menu)** — Najdi-alley background, big «خائن الديرة» logo baked into the art. Three steps
+   in the one component: (a) **intro** — background only + a solid **«ابدأ»**; (b) **slots** — player slots
+   (5 by default) + «+ أضف لاعب» up to 10 + **«ابدأ»** enabled only when **5–10 filled AND all names
+   unique** (duplicate rows highlight + a ⚠️ warning shows, start disabled); (c) **explain** — the briefing
+   styled as a sealed **«برقية عاجلة» from الراس الكبير**, a **± stepper to choose عدد العملاء** («العملاء
+   {a} · الجماعة {n−a}»), the **two team coins** beneath, and a final **«ابدأ»** that deals with the chosen
+   agent count.
+1b. **opsIntro** — after team reveal finishes, a transition screen «ندخل مرحلة العمليات» + hold «ابدأ».
+2. **كشف الفرق** — pass-and-play; each player privately sees ONLY their **original** team: the **team coin
+   centered & large (~190px) on top**, then the player name, then the **team name as plain colored text**
+   (green for الجماعة / red for العملاء — no filled bar), then the goal card. Agents also see «العملاء اللي
+   معك …» chips (fellow original agents; «—» if they're the lone agent); loyalists see no teammates.
+3. **العمليات** — pass-and-play, **two-tap**: (a) a **cover** shows the operation word + a one-line «what it
+   does» (telegrams show «برقية» + «جتك برقية من الراس الكبير»), then (b) hold «افتح العملية» reveals the
+   private content on an **unrolling parchment scroll** and runs the operation (a sleeper *discovers* the
+   خائن flip here).
+4. **المجلس المفتوح** (phase key `discussion`) — board shows each player's name + PUBLIC card kind with a
+   small monoline icon (telegrams all show «برقية»).
+5. **التصويت** — secret pass-and-play; each privately votes whom to jail (self-vote allowed, labeled «أنا»);
+   strict plurality decides; tie at top → no one jailed.
+6. **النتائج** — opens with a **coin-flip suspense for the jailed player**: the name gets a «تم القبض»
+   stamp, then the coin spins (~8 turns / 4.6 s) and lands on «يشتغل لـ {team}»; hold «النتيجة الكاملة» →
+   the full board: jailed name+stamp + their agency coin + «كان مع {team}»; the **victory** (winning team
+   coin + «فازت {team} 🏆», or the spoiler «🔥 الانتحاري حرق الجولة»); the anonymous vote tally; then
+   **winners («الفايزين 🏆») on top and losers («الخسرانين») below** — name · card label · the player's true
+   **agency coin** in a trailing spot, with a «why» reason shown **only for conditional-win holders**. If a
+   team wins but no individual does (all its members held unmet conditionals), a clarifying note shows
+   instead of an empty winners list. A tie skips the flip (jumps straight to the full board).
 
-A "pass the phone to X" gate precedes each private screen.
+A "pass the phone to {name}" gate (hold «جاهز») precedes each private screen, and every in-game advance is
+a **hold-to-continue** button (~1 s).
 
 ---
 
@@ -181,8 +209,15 @@ cards still resolve by their own condition.
 4. **خصمين may include the holder** if a team has only the holder after a flip (prefers two OTHERS first).
 5. **حبيب is never judged by team** in pass 1; even a love-cycle uses the beloved's team outcome.
 6. **`agentCount` is the ORIGINAL count**; `player.team` is effective, so post-flip the count of
-   `team=="agents"` can differ from `agentCount`.
+   `team=="agents"` can differ from `agentCount` (a خائن defection changes the EFFECTIVE balance — e.g.
+   picking عملاء=1 can still play out 2-vs-3 if a loyalist flips in). This is intended.
 7. **كشف الفرق shows `originalTeam`; everything else uses effective `team`.**
+8. **Host agent-count override.** `dealRound(names, rng, agentCountOverride?)` clamps the override to
+   `agentCountBounds(n) = {min:1, max:n-1}`; absent → `agentCountFor(n)`. `deal`/`playAgainSameNames` plumb it.
+9. **المنقلب singleton guard.** Before computing effective teams, if the خائن slot's team has size 1, the
+   خائن card is swapped to a slot on a team with ≥2 members — so no flip ever empties a team.
+10. **Team won, zero individual winners.** If the winning team's only members are unmet conditional-card
+    holders, the round still belongs to that team but nobody is a personal winner — the UI shows a note.
 
 ---
 
@@ -197,15 +232,21 @@ CONSTANTS
   agentCountFor(n) = round(n/3)
   opposite(t) = (t=="agents") ? "loyalists" : "agents"
 
-DEAL ROUND (names):
-  n=len(names); require 5<=n<=10 and no blank names
-  teams = shuffle([agents×round(n/3)] ++ [loyalists×(n-round(n/3))])
+DEAL ROUND (names, agentCountOverride?):
+  n=len(names); require 5<=n<=10 and no blank names AND all names unique
+  A = (agentCountOverride!=null) ? clamp(round(agentCountOverride),1,n-1) : round(n/3)
+  teams = shuffle([agents×A] ++ [loyalists×(n-A)])
   r = clamp(round(n*(0.55+rand*0.20)), 2, min(4, n-1))   # revealed capped at 4 (no dup types)
   telegrams = buildTelegramTypes(n-r)         # weighted, every subtype ≤1 except خبر
   revealed  = first r of shuffle(REVEALED)    # distinct, no duplicates
   types = shuffle(telegrams ++ revealed)
+  # المنقلب guard: a خائن must not be the sole member of its team (flip would empty it)
+  mi = indexOf(types,"munqalib")
+  if mi>=0 and count(teams==teams[mi])==1:
+     swap types[mi] with types[j] where teams[j]'s team has >=2 members
   effective[i] = (types[i]=="munqalib") ? opposite(teams[i]) : teams[i]   # flip BEFORE info cards
   player[i] = { originalTeam:teams[i], team:effective[i], card:buildCard(types[i], effective) }
+  return { players, agentCount:A }
 
 buildTelegramTypes(count):
   out=[]; usedCap={}
@@ -302,7 +343,7 @@ export interface EterafCard { type:"eteraf"; chosenId:PlayerId|null; }
 export type Card = KhabarCard|ShakhsanaCard|HabibCard|MunqalibCard|IntihariCard|SaydaCard|KhasmainCard|SudfaCard|EterafCard;
 
 export interface Player { id:PlayerId; name:string; team:Team; originalTeam:Team; card:Card; }
-export type Phase = "names"|"teamReveal"|"operations"|"discussion"|"voting"|"results";
+export type Phase = "names"|"teamReveal"|"opsIntro"|"operations"|"discussion"|"voting"|"results";
 export interface GameState { phase:Phase; players:Player[]; agentCount:number; revealIndex:number; jailedId:PlayerId|null|undefined; voteCounts?:Record<PlayerId,number>; }
 
 export type WinningTeam = Team;
@@ -395,14 +436,23 @@ function buildCard(type: CardType, selfId: string, players: Skeleton[], teamOf: 
 }
 
 export interface DealResult { players: Player[]; agentCount: number; }
-export function dealRound(names: string[], rng: Rng): DealResult {
+// At least 1 agent and 1 loyalist must exist.
+export function agentCountBounds(n: number){ return { min:1, max:Math.max(1,n-1) }; }
+export function dealRound(names: string[], rng: Rng, agentCountOverride?: number): DealResult {
   const n = names.length;
   if (n<MIN_PLAYERS || n>MAX_PLAYERS) throw new Error(`عدد اللاعبين لازم بين ${MIN_PLAYERS} و ${MAX_PLAYERS}`);
-  const agentCount = agentCountFor(n);
+  const { min, max } = agentCountBounds(n);
+  const agentCount = agentCountOverride!=null ? clamp(Math.round(agentCountOverride), min, max) : agentCountFor(n);
   const pool: Team[] = [...Array<Team>(agentCount).fill("agents"), ...Array<Team>(n-agentCount).fill("loyalists")];
   const teams = shuffle(pool, rng);
   const skeletons: Skeleton[] = names.map((name,i)=>({ id:`p${i}`, name, team:teams[i] }));
   const cardTypes = dealCardTypes(n, rng);
+  // المنقلب guard: never let a خائن be the sole member of its team (flip would empty it)
+  const mi = cardTypes.indexOf("munqalib");
+  if (mi>=0 && teams.filter(x=>x===teams[mi]).length===1){
+    const j = teams.findIndex((_,idx)=> idx!==mi && teams.filter(y=>y===teams[idx]).length>=2);
+    if (j>=0){ const tmp=cardTypes[mi]; cardTypes[mi]=cardTypes[j]; cardTypes[j]=tmp; }
+  }
   const effective = new Map<string,Team>();
   skeletons.forEach((s,i)=>{ effective.set(s.id, cardTypes[i]==="munqalib" ? opposite(s.team) : s.team); });
   const effSkeletons = skeletons.map(s=>({ ...s, team:effective.get(s.id)! }));
@@ -463,25 +513,26 @@ import { GameState, PlayerId } from "./types";
 import { dealRound, randomSeed } from "./distribution";
 import { createRng } from "./rng";
 export type Action =
-  | { kind:"deal"; names:string[] }
-  | { kind:"nextReveal" } | { kind:"nextOp" }
+  | { kind:"deal"; names:string[]; agentCount?:number }
+  | { kind:"nextReveal" } | { kind:"goOperations" } | { kind:"nextOp" }
   | { kind:"setSudfa"; playerId:PlayerId; chosenId:PlayerId }
   | { kind:"setEteraf"; playerId:PlayerId; chosenId:PlayerId }
   | { kind:"goVoting" }
   | { kind:"castVote"; jailedId:PlayerId|null; voteCounts:Record<PlayerId,number> }
   | { kind:"playAgainSameNames" } | { kind:"newGame" };
 export function initialState(): GameState { return { phase:"names", players:[], agentCount:0, revealIndex:0, jailedId:undefined }; }
-function deal(names: string[]): GameState { const { players, agentCount } = dealRound(names, createRng(randomSeed())); return { phase:"teamReveal", players, agentCount, revealIndex:0, jailedId:undefined }; }
+function deal(names: string[], agentCount?: number): GameState { const d = dealRound(names, createRng(randomSeed()), agentCount); return { phase:"teamReveal", players:d.players, agentCount:d.agentCount, revealIndex:0, jailedId:undefined }; }
 export function reducer(state: GameState, action: Action): GameState {
   switch(action.kind){
-    case "deal": return deal(action.names);
-    case "nextReveal": { const last=state.revealIndex>=state.players.length-1; return last?{...state,phase:"operations",revealIndex:0}:{...state,revealIndex:state.revealIndex+1}; }
+    case "deal": return deal(action.names, action.agentCount);
+    case "nextReveal": { const last=state.revealIndex>=state.players.length-1; return last?{...state,phase:"opsIntro"}:{...state,revealIndex:state.revealIndex+1}; }
+    case "goOperations": return { ...state, phase:"operations", revealIndex:0 };
     case "nextOp": { const last=state.revealIndex>=state.players.length-1; return last?{...state,phase:"discussion"}:{...state,revealIndex:state.revealIndex+1}; }
     case "setSudfa": return { ...state, players: state.players.map(p=> p.id===action.playerId&&p.card.type==="sudfa"?{...p,card:{...p.card,chosenId:action.chosenId}}:p) };
     case "setEteraf": return { ...state, players: state.players.map(p=> p.id===action.playerId&&p.card.type==="eteraf"?{...p,card:{...p.card,chosenId:action.chosenId}}:p) };
     case "goVoting": return { ...state, phase:"voting" };
     case "castVote": return { ...state, phase:"results", jailedId:action.jailedId, voteCounts:action.voteCounts };
-    case "playAgainSameNames": return deal(state.players.map(p=>p.name));
+    case "playAgainSameNames": return deal(state.players.map(p=>p.name), state.agentCount); // keep chosen عدد العملاء
     case "newGame": return initialState();
   }
 }
@@ -492,30 +543,38 @@ export function reducer(state: GameState, action: Action): GameState {
 **`App.tsx`** — phase router (title + screen by `state.phase`). Renders `NamesScreen`,
 `TeamRevealScreen`, `OperationsScreen`, `DiscussionScreen`, `VotingScreen`, `ResultsScreen`.
 
-**`PassGate.tsx`** — "مرّروا الجوال إلى {name}" + button "أنا {name} — جاهز" → `onReady`.
+**`PassGate.tsx`** — "مرّروا الجوال إلى {name}" + a **hold-to-continue** button labeled just **«جاهز»**
+(no name) → `onReady`.
 
-**`NamesScreen.tsx`** — the main menu: numbered name rows (start with 5) + a single full-width
-«+ أضف لاعب» button that appends an empty row (up to MAX) + start. **No heading, no subtitle, no blank
-names** (empty rows get a red border; start disabled until all filled, 5–10):
+**`NamesScreen.tsx`** — 3 local steps (intro → slots → explain). Slots: numbered name rows (start with 5) +
+«+ أضف لاعب» up to MAX. **No blank names, and no duplicates** — duplicate rows get a red border + a ⚠️
+warning, and «ابدأ» is disabled until names are unique and 5–10 filled. The **explain** step is the sealed
+briefing telegram + a ± **agent-count stepper** + the two team coins:
 ```tsx
-const trimmed = names.map(n => n.trim());
-const canStart = names.length >= MIN_PLAYERS && names.length <= MAX_PLAYERS && trimmed.every(n => n !== "");
-// addRow: setNames([...names, ""]);   removeName(i): filter out i (only when length > MIN)
-// onClick start: dispatch({ kind:"deal", names: trimmed });
-// helper line: "لازم تعبّي كل الأسماء — ما يصير اسم فاضي".
+const filled = names.map(n=>n.trim()).filter(Boolean);
+const norm = (s:string)=> s.trim().replace(/\s+/g," ").toLowerCase();         // dup detection
+const nf = names.map(norm).filter(Boolean);
+const hasDupes = new Set(nf.filter((x,i)=>nf.indexOf(x)!==i)).size > 0;
+const canStart = filled.length>=MIN_PLAYERS && filled.length<=MAX_PLAYERS && !hasDupes;
+// explain step — choose عدد العملاء:
+const b = agentCountBounds(filled.length);
+const agents = clamp(agentsOverride ?? agentCountFor(filled.length), b.min, b.max);   // ±  [1, n-1]
+// briefing shows «… {agents} من أصل {filled.length} عملاء …»
+// onClick start: dispatch({ kind:"deal", names: filled, agentCount: agents });
 ```
 
-**`TeamRevealScreen.tsx`** — pass-and-play; shows the player's **original** team, and for agents the
-list of fellow agents:
+**`TeamRevealScreen.tsx`** — pass-and-play; shows the player's **original** team:
 ```tsx
 const team = player.originalTeam;             // show ORIGINAL team; flip is revealed later in العمليات
 const loyal = team === "loyalists";
-// banner: TEAM_LABEL[team]; goal: TEAM_GOAL[team];
-// hint: loyal ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."
-const fellowAgents = state.players
-  .filter(p => p.id !== player.id && p.originalTeam === "agents").map(p => p.name);
-// if (!loyal) show a card: «العملاء اللي معك» → fellowAgents.join("، ")  (loyalists see nothing here)
-// button: isLast ? "خلّصنا — للعمليات" : "خلّصت، مرّر للتالي" → dispatch nextReveal.
+// layout (top→bottom):
+//   <div class="reveal-coin"><TeamEmblem team={team} size={190}/></div>   // coin centered & big, ON TOP
+//   <div class="center muted">{player.name}</div>
+//   <div class="team-title {loyal?loyal:agent}">{TEAM_LABEL[team]}</div>   // plain colored text, NO bar
+//   goal card: TEAM_GOAL[team] + hint (loyal "تربح إذا انسجن عميل…" / agent "تربح إذا انسجن بريء…")
+const fellowAgents = state.players.filter(p=>p.id!==player.id && p.originalTeam==="agents").map(p=>p.name);
+// if (!loyal) show «العملاء اللي معك» as name chips (or «—» if none); loyalists see nothing here.
+// hold button: isLast ? "خلّصنا — للعمليات" : "خلّصت، مرّر للتالي" → nextReveal.
 ```
 
 **`OperationsScreen.tsx`** — pass-and-play, **two-tap** (cover → open). After the pass-gate, a **cover**
@@ -531,13 +590,13 @@ const REVEALED_BRIEF = {
   sayda:"تصيد لاعبين وتكتشف إنهم بنفس الفريق.",
   khasmain:"تكتشف لاعبين على طرفين مختلفين.",
   sudfa:"تختار لاعب وتشوفون إذا واحد منكم عميل.",
-  eteraf:"تعترف لواحد من اللاعبين بفريقك.",
+  eteraf:"توقفك نقطة تفتيش وتكشف فريقك لواحد من اللاعبين.",
 };
 ```
 Interactive:
 - **صدفة حِرجة:** holder picks a player → both view `sudfaResult(holder.team, chosen.team)`.
-- **اعتراف:** holder picks → pass phone to chosen → show chosen the holder's **effective** team → chosen
-  relays verbally (may lie).
+- **نقطة تفتيش (id `eteraf`):** holder picks → pass phone to chosen → show chosen the holder's **effective**
+  team → chosen relays verbally (may lie).
 Private card texts (final Saudi dialect). Every telegram opens with the flavor line
 **«جتك برقية من الراس الكبير 📨»**, then the subtype heading + body (+ a «نصيحة» for conditional cards):
 ```
@@ -551,8 +610,8 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
    نصيحة: "افزع له وقل إن جاك خبر إن {X} من الجماعة."
 خائن (telegram; internal id munqalib):
    "جحدت {OLD_TEAM} وانضميت {LAM_NEW_TEAM} — تفوز إذا فاز فريقك الجديد."
-انتحاري (telegram, conditional):
-   "فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت."
+انتحاري (telegram, conditional / SPOILER):
+   "فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك."
    نصيحة: "اتهم أكثر من شخص بدون أي دليل وخلّك شبهة."
 صِيدَة (revealed):
    "صدت {X} و {Y} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق."
@@ -563,8 +622,8 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
 ```
 The table publicly sees every telegram as **«برقية»**; the holder sees the subtype above.
 
-**`DiscussionScreen.tsx`** — list each player with `publicKind` label (telegrams → «برقية»); button
-"ابدأوا التصويت" → `goVoting`.
+**`DiscussionScreen.tsx`** — titled **«مجلس مفتوح»**; lists each player's name + `publicKind` label with a
+small **monoline `OpIcon`** (telegrams → «برقية»); hold button "ابدأوا التصويت" → `goVoting`.
 
 **`VotingScreen.tsx`** — secret pass-and-play; per voter a `PassGate` then a grid of all players
 (self labeled «أنا»). Tally:
@@ -579,12 +638,32 @@ function tally(votes: Record<PlayerId,PlayerId>){
 // final screen "خلّصنا التصويت" → button "اكشفوا النتيجة" → dispatch castVote(jailedId, counts).
 ```
 
-**`ResultsScreen.tsx`** — header (jailed name + «كان مع {team}», or «تعادل التصويت / ما أحد انسجن»),
-«الجولة لـ {team}», an **anonymous tally card** (each player → vote count, sorted desc), then two
-groups: **«الفايزين 🏆»** on top and **«الخسرانين»** below. Each row shows the player's **name + card
-type** («{name} · {CARD_LABEL}», the card revealed at the end) — and **only conditional-win holders**
-(شخصنة / غرام / انتحاري) also get a «why» line (`r.reason`). Buttons: "جولة جديدة بنفس اللاعبين"
-(`playAgainSameNames`), "لعبة جديدة من الأول" (`newGame`).
+**`ResultsScreen.tsx`** — local `stage`: **flip → full** (a tie starts at `full`, no flip).
+- **flip (suspense):** the jailed `JailedName` (name with a «تم القبض» stamp struck across it). After ~1.2 s
+  (stamp settles) a `CoinFlip` drops in and spins ~8 turns / 4.6 s, landing on the jailed player's agency;
+  the line «يشتغل لـ {team}» reveals on settle; hold **«النتيجة الكاملة»** → `stage="full"`.
+- **full:** a card with the jailed name+stamp + their **agency coin** + pill «كان مع {team}» (or «تعادل
+  التصويت / ما أحد انسجن»); the **victory** block — `TeamEmblem(winningTeam)` + «فازت {team} 🏆», OR the
+  spoiler «🔥 الانتحاري حرق الجولة / ما فاز ولا فريق — بس هو اللي كسبها»; an **anonymous tally card** (each
+  player → vote count, desc); then **«الفايزين 🏆»** on top and **«الخسرانين»** below — each row = name ·
+  `CARD_LABEL` · the player's true **agency coin** (trailing) — with a «why» line **only** for
+  conditional-win holders. If `winners` is empty while a team won, a note replaces the winners list
+  («الجولة راحت {team}، بس ما حقّق ولا لاعب فوزه الشخصي هالمرة»). Buttons: "جولة جديدة بنفس اللاعبين"
+  (`playAgainSameNames`, keeps the chosen agent count), "لعبة جديدة من الأول" (`newGame`).
+
+**`Coin.tsx` — `CoinFlip`** — a 3-D coin (`transform-style:preserve-3d`, `perspective`): **front face =
+العملاء, back face = الجماعة** (`.back{rotateY(180deg)}`). On mount, animate `rotateY` 0 → `360*spins +
+(team==="loyalists"?180:0)` over `durationMs` (results use spins=8, 4600 ms), then `onSettle`. Reduced-
+motion jumps to the final face; a safety timeout fires `onSettle` if `transitionend` misses.
+
+**`Emblems.tsx` — `TeamEmblem`** — `<img>` of the medallion coin (`/logo-agents.png` | `/logo-loyalists.png`)
+by team; centered via a flex wrapper (the coin is `display:block`). `Emblems` = both coins + names (briefing).
+
+**`OpIcon.tsx`** — tiny monoline `currentColor` SVG glyphs per public kind: برقية = sealed envelope+wax ·
+صِيدَة = snare loop with two matching Sadu diamonds · خصمين = crossed janبية daggers · صدفة حِرجة = an eye ·
+نقطة تفتيش = a speech bubble.
+
+> **No avatars.** An earlier initials-disc `Avatar` was removed; rows/choices/chips show the **name alone**.
 
 ### 9.8 CSS theme — Najdi / heritage (tokens)
 Warm heritage theme (طيني/صحراوي), RTL, mobile-first, max-width 480px. Key tokens:
@@ -606,11 +685,30 @@ Warm heritage theme (طيني/صحراوي), RTL, mobile-first, max-width 480px.
 - `.team-banner.loyal` = palm-green gradient · `.agent` = maroon gradient. Buttons are raised pill
   buttons (sand primary / maroon danger / surface secondary / ghost).
 - **Hold-to-continue (`HoldButton` / `.btn.hold`):** every in-game advance button (pass-gate «جاهز», the
-  «خلّصت/خلّصنا» next buttons, «افتح العملية», opsIntro «ابدأ», «ابدأوا التصويت», «اكشفوا النتيجة») must be
-  **pressed and held for ~1s**; a `.hold-fill` sweeps left→right and the action fires only on completion
-  (release early = cancel). Menu/start, results buttons, and choice grids stay normal taps. The pass-gate
-  button label is just **«جاهز»** (no name).
-HTML root: `<html lang="ar" dir="rtl">`, viewport locked, `theme-color #2a1d12`.
+  «خلّصت/خلّصنا» next buttons, «افتح العملية», opsIntro «ابدأ», «ابدأوا التصويت», «اكشفوا النتيجة», results
+  «النتيجة الكاملة») must be **pressed and held for ~1s**; a `.hold-fill` sweeps left→right and the action
+  fires only on completion (release early = cancel). Menu/start, results buttons, and choice grids stay
+  normal taps. The pass-gate button label is just **«جاهز»** (no name).
+- **Team coins (`.team-coin`):** the real medallion artwork (`/logo-agents.png`, `/logo-loyalists.png`),
+  transparent circles; `display:block` + drop-shadow, centered via flex where needed. **base64-embedded**
+  in the standalone (downscaled 256px). Replaces the old SVG `.emblem-badge`.
+- **Team reveal:** the coin sits centered & large on top; the team name is plain colored text
+  (`.team-title.loyal` green / `.agent` red) — **no filled `.team-banner` bar** (the banner survives only in
+  the نقطة-تفتيش confession reveal).
+- **Coin-flip (`.coin-scene`/`.coin`/`.coin-face`):** 3-D `rotateY` flip with `perspective` + a soft ground
+  shadow; `.coin-drop` drops it in. **«تم القبض» stamp (`.stamp`):** rotated ~-15°, maroon border, light-red
+  text, animated slam-in (`@keyframes stampIn`), absolutely centered over the name (`.jailed-name`).
+- **Carved-wood surfaces:** `.card`/`.choice`/team-name plate get a warm gradient + top inset highlight +
+  hairline-gold inset + soft shadow; **parchment** is reserved for the operation scroll.
+- **Phase transitions:** the active phase is wrapped in a `key={phase}` `.phase` div that plays a fade+rise
+  `@keyframes phaseIn` on each phase change.
+- **Agent-count stepper (`.stepper`/`.step-btn`):** round ± buttons (44px tap targets) + «العملاء {a} ·
+  الجماعة {n−a}» on the briefing.
+- **a11y:** `<html lang="ar" dir="rtl">`, visible `:focus-visible` ring, choice/add-player divs are
+  keyboard-operable (`role="button"`, Enter/Space), decorative glyphs `aria-hidden`, and a global
+  `@media (prefers-reduced-motion: reduce)` disables phase/coin/stamp/scroll animations.
+HTML root: viewport locked (`viewport-fit=cover`), `theme-color #2a1d12`. Mobile-verified: no horizontal
+overflow on any screen; tap targets ≥44px.
 
 ### 9.9 Tests (behavior contract — Vitest)
 - agentCountFor table {5:2,6:2,7:2,8:3,9:3,10:3}; 5–10 only.
@@ -623,12 +721,94 @@ HTML root: `<html lang="ar" dir="rtl">`, viewport locked, `theme-color #2a1d12`.
   شخصنة wins iff target jailed; انتحاري wins iff self jailed; حبيب wins iff beloved wins (chains; cycle safe).
 - **انتحاري spoiler:** if the jailed player is an انتحاري, `winningTeam="none"` and every ordinary/team
   player loses; only the انتحاري (and any conditional whose own condition is met) wins.
+- **Custom agent count:** `dealRound(..., a)` yields exactly `a` original agents for every `a∈[1,n-1]`,
+  and the **المنقلب guard** keeps both EFFECTIVE teams ≥1 (no crash, sayda/khasmain stay valid).
+- **QA harnesses (in repo):** `simulation.test.ts` (3000-game fuzz invariants incl. spoiler);
+  `qa.test.ts` (50 narrated games + exhaustive 1-&-2-agent jail-every-target = 2550 resolutions + edge
+  cases); `playtest.test.ts` (20-game transcripts with semantic checks: no self-referential card, every
+  info card true on effective teams, no cross-card contradiction — gated console behind `PLAYTEST=1`).
+  Full suite: **42 tests green**, `tsc --noEmit` clean, `npm run build` clean.
 
 ---
 
 ## 10. Status / not-yet-final
-- **Visual identity:** Najdi/heritage theme is in place (palette, sadu band, serif display, alley
-  main-menu background). Further polish (per-screen art, icons, animations) still open.
-- Final Saudi-dialect card copy is **done** (§9.7); other UI strings are still inline in screens +
-  `labels.ts` (not yet a single copy module).
-- Design/testing focus is currently **5 players** (the 5–10 range is still fully supported).
+- **Visual identity:** Najdi/heritage theme + the UI overhaul are in place — medallion **coin logos**,
+  **coin-flip** agency reveal, «تم القبض» stamp, carved-wood surfaces, phase transitions, monoline op-icons,
+  briefing-as-telegram. Open extras (ideas, not committed): sound/haptics, multi-round "موسم", events deck,
+  the القاضي/العرّاف roles.
+- Final Saudi-dialect card copy is **done** (§9.7); other UI strings are still inline.
+- The **5–10 range** is fully supported and QA'd; the host can also pick the agent count per game.
+- **Open design questions (flagged, not changed):** (a) agents are structurally favored under uninformed
+  play (tie→agents + loyalist majority) — could flip tie→loyalists or tune the ratio; (b) an originally-agent
+  خائن who defects keeps the agent roster he saw at كشف الفرق — strong, hidden info for the loyalist side.
+
+---
+
+## 11. How the game runs — detailed runtime walkthrough
+
+> Architecture: a **pure engine** (`src/game/*`, no React) + **React UI** (`src/screens/*`) driven by one
+> `useReducer(reducer, initialState())`. `App.tsx` renders the screen for `state.phase` inside a
+> `key={state.phase}` `.phase` wrapper (entrance animation per phase). A **standalone single-file**
+> `khain-aldeera.html` mirrors the same logic in vanilla JS (module-level `G`/`UI`/`step`, `render()` swaps
+> `#game.innerHTML`, delegated `data-act` clicks + `data-hold` holds). Everything is **100% local, offline,
+> no backend**.
+
+**Launch → الأسماء.** `initialState()` → `phase:"names"`. `NamesScreen` runs 3 local steps:
+intro (bg + «ابدأ») → slots (type 5–10 names; duplicates/blanks block start) → explain (briefing telegram +
+**عدد العملاء stepper** + team coins). Pressing «ابدأ» dispatches `deal{names, agentCount}`.
+
+**deal.** `reducer` → `dealRound(names, createRng(randomSeed()), agentCount)`:
+1. Clamp the agent count to `[1, n-1]`; build & shuffle the team pool.
+2. `dealCardTypes(n)` = weighted telegrams (each special ≤1, خبر uncapped) + distinct revealed types,
+   then shuffled across slots; `revealedCount` ≤ 4.
+3. **المنقلب guard** relocates a خائن that would be alone on its team.
+4. Compute **effective** teams (apply the خائن flip) **before** building info cards, so every خبر/صِيدَة/
+   خصمين is TRUE on effective teams. Build each card's content (random targets/beloved; sayda/khasmain pairs;
+   sudfa/eteraf `chosenId=null`). → `phase:"teamReveal"`, `revealIndex:0`.
+
+**كشف الفرق (per player, `revealIndex`).** A `PassGate` (hold «جاهز») gates each player, then their
+**original** team shows (coin on top, name, plain colored team title, goal; agents see teammate chips).
+Hold «خلّصت، مرّر للتالي» → `nextReveal` increments `revealIndex`; the last player → `phase:"opsIntro"`.
+
+**opsIntro.** «ندخل مرحلة العمليات» + hold «ابدأ» → `goOperations` → `phase:"operations"`, `revealIndex:0`.
+
+**العمليات (per player).** Two-tap: a **cover** (pass + operation word + brief; telegrams hide the subtype as
+«برقية») → hold «افتح العملية» → private content on an unrolling **parchment scroll**:
+- برقية subtypes (خبر/شخصنة/غرام/خائن/انتحاري) + صِيدَة/خصمين just display text; the **خائن** card is where the
+  sleeper *experiences* the flip.
+- **صدفة حِرجة:** holder picks a player (`setSudfa`) → both see `sudfaResult(holder.team, chosen.team)`.
+- **نقطة تفتيش:** holder picks (`setEteraf`) → `PassGate` to that player → shows them the holder's effective
+  team (they relay it aloud, may lie).
+Hold next → `nextOp`; last player → `phase:"discussion"`.
+
+**المجلس المفتوح.** Board lists every player's name + public op kind (icon); telegrams all read «برقية».
+Hold «ابدأوا التصويت» → `goVoting` → `phase:"voting"`.
+
+**التصويت (secret pass-and-play).** Per voter: `PassGate` → a grid of all players (self allowed «أنا»);
+the pick is stored in local component state and the phone passes on. After everyone votes, a reveal gate →
+hold «اكشفوا النتيجة» → `tally()` counts votes, takes the **strict plurality** (a top-tie → `jailedId=null`)
+→ `castVote{jailedId, voteCounts}` → `phase:"results"`.
+
+**النتائج.** `computeResults(players, jailedId)` decides everything (see §5). `ResultsScreen` plays it as:
+stamp «تم القبض» on the jailed name → after a beat the **coin flips** and lands on «يشتغل لـ {team}» → hold
+«النتيجة الكاملة» → full board (victory/spoiler, anonymous tally, الفايزين/الخسرانين with per-player agency
+coins + conditional «why» lines). «جولة جديدة بنفس اللاعبين» re-deals the same names **and the same chosen
+agent count**; «لعبة جديدة من الأول» returns to `names`.
+
+**State summary.** `GameState = { phase, players[], agentCount, revealIndex, jailedId?, voteCounts? }`.
+`players[i] = { id, name, team (effective), originalTeam, card }`. Votes live in `VotingScreen` local state
+(never in `GameState`) so the tally stays secret; only the anonymous `voteCounts` survive to results.
+
+---
+
+## 12. Change log — UI overhaul + agent control (this pass)
+- اعتراف → **«نقطة تفتيش»**; النقاش → **«مجلس مفتوح»** (phase key still `discussion`).
+- Jail stamp **«مسجون» → «تم القبض»**, struck over the name; results now open with a **coin-flip** reveal.
+- **Medallion coin logos** replace SVG emblems (العملاء mask, الجماعة green-glow shield); per-player agency
+  coins on results; coin on team reveal (centered, large, no colored bar).
+- **Removed avatars** (names only). Added **monoline op-icons**, carved-wood surfaces, phase transitions,
+  briefing-as-telegram, focus rings + reduced-motion.
+- **شخصنة copy** reworded to «هدفك الوحيد: ورّط {X} … إذا انسجن غيره تخسر حتى لو فاز فريقك».
+- **انتحاري spoiler** finalized; **empty-winners** note added.
+- **Host agent-count stepper** + `dealRound` override + **المنقلب singleton guard**.
+- **Duplicate-name block** on setup. Phone-verified; standalone kept in sync.
