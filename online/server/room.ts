@@ -13,6 +13,7 @@ interface Seat {
   connected: boolean;
 }
 
+const ASSIGN_SECONDS = 60;
 const ADJ = ["نمر", "صقر", "بدر", "ليث", "ريم", "غيم", "رعد", "سيف", "ورد", "نخل"];
 function makeCode(taken: Set<string>): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -32,6 +33,7 @@ export class Room {
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
   assignReady = new Set<number>(); // assignments read (simultaneous)
+  assignEndsAt: number | null = null; // epoch ms — assignments countdown
   turn = 0; // operations: whose turn (seat); one player at a time
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
@@ -82,23 +84,35 @@ export class Room {
   canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
 
   private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; }
+  private beginAssignments() { this.fresh(); this.phase = "assignments"; this.assignEndsAt = Date.now() + ASSIGN_SECONDS * 1000; }
 
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
     this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), this.agentCount);
-    this.fresh();
-    this.phase = "assignments";
+    this.beginAssignments();
+    return true;
+  }
+
+  // any player can restart mid-game → re-deal the SAME players/names
+  restart(by: string): boolean {
+    if (this.phase === "lobby" || !this.game || this.seatOf(by) < 0) return false;
+    const keepAgents = this.game.players.filter((p) => p.originalTeam === "agents").length;
+    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), keepAgents);
+    this.beginAssignments();
     return true;
   }
 
   // simultaneous: everyone reads their assignment, then operations begin
+  private toOperations() { this.phase = "operations"; this.turn = 0; this.assignEndsAt = null; }
   assignReadyFor(by: string) {
     if (this.phase !== "assignments") return;
     const seat = this.seatOf(by);
     if (seat < 0) return;
     this.assignReady.add(seat);
-    if (this.assignReady.size >= this.seats.length) { this.phase = "operations"; this.turn = 0; }
+    if (this.assignReady.size >= this.seats.length) this.toOperations();
   }
+  // server-side timeout when the countdown expires (AFK-safe)
+  tickAssign() { if (this.phase === "assignments" && this.assignEndsAt && Date.now() >= this.assignEndsAt) { this.toOperations(); return true; } return false; }
 
   // operations: ONE player at a time (turn order)
   opPick(by: string, targetSeat: number) {
@@ -142,8 +156,7 @@ export class Room {
     if (!this.isHost(by) || this.phase !== "results") return;
     const keepAgents = this.game ? this.game.players.filter((p) => p.originalTeam === "agents").length : undefined;
     this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), keepAgents);
-    this.fresh();
-    this.phase = "assignments";
+    this.beginAssignments();
   }
   toLobby(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
@@ -180,12 +193,14 @@ export class Room {
           .map(({ i }) => this.nameAt(i));
       }
       base.readyCount = this.assignReady.size;
+      base.assignEndsAt = this.assignEndsAt ?? undefined;
       return base;
     }
 
     if (this.phase === "operations" && this.game && seat >= 0) {
       const me = this.player(seat);
-      base.turn = { currentName: this.nameAt(this.turn), mine: seat === this.turn, index: this.turn, total: this.seats.length };
+      const activeKind = publicKind(this.player(this.turn).card.type);
+      base.turn = { currentName: this.nameAt(this.turn), mine: seat === this.turn, index: this.turn, total: this.seats.length, publicLabel: PUBLIC_LABEL[activeKind] };
       if (seat === this.turn) base.myCard = this.describeCard(seat); // only the active player sees content
       // reveals from operations that targeted me (visible whenever they happened)
       const notes: string[] = [];

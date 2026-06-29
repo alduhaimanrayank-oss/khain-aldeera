@@ -45,9 +45,10 @@ export interface View {
   myTeam?: Team;
   teammates?: string[]; // agent teammates (names) — agents only
   readyCount?: number; // how many have read their assignment
+  assignEndsAt?: number; // epoch ms — countdown deadline
 
   // operations (one player at a time)
-  turn?: { currentName: string; mine: boolean; index: number; total: number };
+  turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string };
   myCard?: CardView; // present only on YOUR turn
   revealedToYou?: string[]; // notes others' operations revealed to you (صدفة/تفتيش)
 
@@ -76,6 +77,7 @@ export interface C2S {
   "vote:cast": (p: { targetSeat: number }) => void;
   "host:playAgain": () => void;
   "host:toLobby": () => void;
+  "room:restart": () => void; // anyone — re-deal same players mid-game
 }
 
 // server → client

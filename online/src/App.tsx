@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
 import type { View } from "../shared/protocol";
 
@@ -22,12 +22,58 @@ export function App() {
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="screen"><div className="card stack" style={{ maxWidth: 460, margin: "auto" }}>{children}</div></div>;
 }
+function FolderIcon() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
+}
+function RestartIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>;
+}
+
 function Header({ v }: { v: View }) {
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className="header">
+      <button className="icon-btn" aria-label="القائمة" onClick={() => { setOpen((o) => !o); setConfirm(false); }}><FolderIcon /></button>
       <span className="logo-title">خائن الديرة</span>
-      <span className="code-chip">الكود: <b>{v.code}</b></span>
-      <span className="muted">{v.you.name}</span>
+      <div className="header-right">
+        <span className="code-chip">الكود: <b>{v.code}</b></span>
+        <span className="muted">{v.you.name}</span>
+      </div>
+      {open && (
+        <div className="menu-panel">
+          {v.phase === "lobby" ? (
+            <div className="muted center" style={{ padding: 8 }}>لا شي بعد</div>
+          ) : confirm ? (
+            <div className="stack">
+              <div className="muted center">متأكد؟ بتعيد اللعبة من الأول بنفس اللاعبين.</div>
+              <div className="row">
+                <button className="btn danger sm" onClick={() => { emit("room:restart"); setOpen(false); setConfirm(false); }}>نعم، أعد</button>
+                <button className="btn ghost sm" onClick={() => setConfirm(false)}>لا</button>
+              </div>
+            </div>
+          ) : (
+            <button className="menu-item" onClick={() => setConfirm(true)}><RestartIcon /><span>إعادة اللعبة</span></button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Countdown({ endsAt }: { endsAt: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const R = 26, C = 2 * Math.PI * R;
+  const off = C * (1 - left / 60);
+  return (
+    <div className="countdown" title="باقي وقت قراءة الدور">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r={R} stroke="#5c4630" strokeWidth="5" fill="none" />
+        <circle cx="32" cy="32" r={R} stroke={left <= 10 ? "#e79b8d" : "#d9b88a"} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} transform="rotate(-90 32 32)" />
+        <text x="32" y="39" textAnchor="middle" fill="#f3e9d8" fontSize="20" fontFamily="Rakkas, serif">{left}</text>
+      </svg>
     </div>
   );
 }
@@ -94,6 +140,7 @@ function Assignments({ v }: { v: View }) {
   return (
     <div className="screen">
       <Header v={v} />
+      {v.assignEndsAt && <div className="side-timer"><Countdown endsAt={v.assignEndsAt} /><div className="muted">اقرأ دورك</div></div>}
       <div className="card stack center">
         <div className="muted">فريقك (سرّي — لك انت بس)</div>
         <img className="team-coin" src={coin(v.myTeam!)} width={130} height={130} alt="" />
@@ -120,7 +167,8 @@ function Operations({ v }: { v: View }) {
         {t.mine ? <MyTurn v={v} /> : (
           <>
             <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين…</div>
-            <div className="muted">ينفّذ عمليته بسرّية. استنى دورك.</div>
+            <div className="note">معه <b style={{ color: "var(--sand)" }}>{t.publicLabel}</b> ويطالعها الحين.</div>
+            <div className="muted">استنى دورك — بيكمّل ويجي اللي بعده.</div>
           </>
         )}
         {v.revealedToYou && v.revealedToYou.map((r, i) => <div key={i} className="result-line alt">{r}</div>)}
