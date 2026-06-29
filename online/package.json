@@ -1,0 +1,29 @@
+{
+  "name": "khain-aldeera-online",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:server": "tsx watch server/main.ts",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "tsx server/main.ts",
+    "smoke": "tsx server/smoke.ts"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}
