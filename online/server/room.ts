@@ -30,8 +30,9 @@ export class Room {
   phase: RoomPhase = "lobby";
   agentCount?: number; // host override; undefined = default round(n/3)
   game: { players: Player[] } | null = null;
-  picks = new Map<number, number>(); // briefing: holder seat -> chosen seat (صدفة/تفتيش)
-  ready = new Set<number>(); // briefing finished
+  picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
+  assignReady = new Set<number>(); // assignments read (simultaneous)
+  turn = 0; // operations: whose turn (seat); one player at a time
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
 
@@ -80,31 +81,42 @@ export class Room {
 
   canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
 
+  private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; }
+
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
-    const names = this.seats.map((s) => s.name);
-    this.game = dealRound(names, createRng(randomSeed()), this.agentCount);
-    this.picks.clear(); this.ready.clear(); this.votes.clear(); this.jailedSeat = null;
-    this.phase = "briefing";
+    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), this.agentCount);
+    this.fresh();
+    this.phase = "assignments";
     return true;
   }
 
-  opPick(by: string, targetSeat: number) {
-    if (this.phase !== "briefing") return;
+  // simultaneous: everyone reads their assignment, then operations begin
+  assignReadyFor(by: string) {
+    if (this.phase !== "assignments") return;
     const seat = this.seatOf(by);
-    if (seat < 0 || this.ready.has(seat)) return;
+    if (seat < 0) return;
+    this.assignReady.add(seat);
+    if (this.assignReady.size >= this.seats.length) { this.phase = "operations"; this.turn = 0; }
+  }
+
+  // operations: ONE player at a time (turn order)
+  opPick(by: string, targetSeat: number) {
+    if (this.phase !== "operations") return;
+    const seat = this.seatOf(by);
+    if (seat !== this.turn) return; // only the active player
     const t = this.player(seat).card.type;
     if ((t !== "sudfa" && t !== "eteraf") || targetSeat === seat || targetSeat < 0 || targetSeat >= this.seats.length) return;
     this.picks.set(seat, targetSeat);
   }
-  opReady(by: string) {
-    if (this.phase !== "briefing") return;
+  opDone(by: string) {
+    if (this.phase !== "operations") return;
     const seat = this.seatOf(by);
-    if (seat < 0) return;
+    if (seat !== this.turn) return;
     const t = this.player(seat).card.type;
     if ((t === "sudfa" || t === "eteraf") && !this.picks.has(seat)) return; // must pick first
-    this.ready.add(seat);
-    if (this.ready.size >= this.seats.length) this.phase = "discussion";
+    this.turn += 1;
+    if (this.turn >= this.seats.length) this.phase = "discussion";
   }
 
   startVoting(by: string) {
@@ -128,15 +140,14 @@ export class Room {
 
   playAgain(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
-    const names = this.seats.map((s) => s.name);
-    this.game = dealRound(names, createRng(randomSeed()), this.game ? this.game.players.filter((p) => p.originalTeam === "agents").length : undefined);
-    this.picks.clear(); this.ready.clear(); this.votes.clear(); this.jailedSeat = null;
-    this.phase = "briefing";
+    const keepAgents = this.game ? this.game.players.filter((p) => p.originalTeam === "agents").length : undefined;
+    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), keepAgents);
+    this.fresh();
+    this.phase = "assignments";
   }
   toLobby(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
-    this.game = null; this.phase = "lobby";
-    this.picks.clear(); this.ready.clear(); this.votes.clear(); this.jailedSeat = null;
+    this.game = null; this.fresh(); this.phase = "lobby";
   }
 
   // ---- build the private view for a given player ----
@@ -159,7 +170,7 @@ export class Room {
       return base;
     }
 
-    if (this.phase === "briefing" && this.game && seat >= 0) {
+    if (this.phase === "assignments" && this.game && seat >= 0) {
       const me = this.player(seat);
       base.myTeam = me.team;
       if (me.team === "agents") {
@@ -168,8 +179,15 @@ export class Room {
           .filter(({ p, i }) => i !== seat && p.originalTeam === "agents")
           .map(({ i }) => this.nameAt(i));
       }
-      base.myCard = this.describeCard(seat);
-      // reveals from OTHERS' operations targeting me (صدفة both-see / تفتيش)
+      base.readyCount = this.assignReady.size;
+      return base;
+    }
+
+    if (this.phase === "operations" && this.game && seat >= 0) {
+      const me = this.player(seat);
+      base.turn = { currentName: this.nameAt(this.turn), mine: seat === this.turn, index: this.turn, total: this.seats.length };
+      if (seat === this.turn) base.myCard = this.describeCard(seat); // only the active player sees content
+      // reveals from operations that targeted me (visible whenever they happened)
       const notes: string[] = [];
       for (const [holder, chosen] of this.picks) {
         if (chosen !== seat) continue;
@@ -178,7 +196,6 @@ export class Room {
         if (h.card.type === "eteraf") notes.push(`${this.nameAt(holder)} عند نقطة تفتيش — كشف لك إنه ${TEAM_LABEL[h.team]}`);
       }
       base.revealedToYou = notes;
-      base.readyCount = this.ready.size;
       return base;
     }
 

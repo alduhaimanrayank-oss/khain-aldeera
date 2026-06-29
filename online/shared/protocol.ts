@@ -2,7 +2,7 @@
 // except the receiving player's OWN private info (and full reveal at results).
 import type { Team, CardType, PublicCardKind } from "../../src/types";
 
-export type RoomPhase = "lobby" | "briefing" | "discussion" | "voting" | "results";
+export type RoomPhase = "lobby" | "assignments" | "operations" | "discussion" | "voting" | "results";
 
 export interface PublicPlayer {
   seat: number;
@@ -41,12 +41,15 @@ export interface View {
   agentBounds?: { min: number; max: number };
   canStart?: boolean;
 
-  // briefing (private)
+  // assignments (private, simultaneous): your team + agent teammates
   myTeam?: Team;
   teammates?: string[]; // agent teammates (names) — agents only
-  myCard?: CardView;
-  revealedToYou?: string[]; // private notes others' operations revealed to you (صدفة/تفتيش)
-  readyCount?: number; // how many finished briefing
+  readyCount?: number; // how many have read their assignment
+
+  // operations (one player at a time)
+  turn?: { currentName: string; mine: boolean; index: number; total: number };
+  myCard?: CardView; // present only on YOUR turn
+  revealedToYou?: string[]; // notes others' operations revealed to you (صدفة/تفتيش)
 
   // discussion (public board)
   board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string }[];
@@ -66,8 +69,9 @@ export interface C2S {
   "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
   "host:setAgents": (p: { count: number }) => void;
   "host:start": () => void;
-  "op:pick": (p: { targetSeat: number }) => void;
-  "op:ready": () => void;
+  "assign:ready": () => void; // finished reading my assignment (simultaneous)
+  "op:pick": (p: { targetSeat: number }) => void; // on my operation turn
+  "op:done": () => void; // end my operation turn
   "host:startVoting": () => void;
   "vote:cast": (p: { targetSeat: number }) => void;
   "host:playAgain": () => void;

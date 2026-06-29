@@ -17,9 +17,10 @@ function mkClient(idx: number) {
   let votedSeat = -1;
   s.on("view", (v: View) => {
     const seat = v.you.seat;
-    if (v.phase === "briefing" && acted !== "briefing") {
+    if (v.phase === "assignments" && acted !== "assignments") { acted = "assignments"; s.emit("assign:ready"); }
+    if (v.phase === "operations" && v.turn?.mine) {
       if (v.myCard?.needsPick && !v.myCard.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
-      acted = "briefing"; s.emit("op:ready");
+      s.emit("op:done");
     }
     if (v.phase === "discussion" && v.you.isHost && acted !== "discussion") { acted = "discussion"; setTimeout(() => s.emit("host:startVoting"), 100); }
     if (v.phase === "voting" && votedSeat < 0) { votedSeat = (seat + 1) % N; s.emit("vote:cast", { targetSeat: votedSeat }); }

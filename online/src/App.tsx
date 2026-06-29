@@ -11,7 +11,8 @@ export function App() {
   if (!view) return <Landing />;
   switch (view.phase) {
     case "lobby": return <Lobby v={view} />;
-    case "briefing": return <Briefing v={view} />;
+    case "assignments": return <Assignments v={view} />;
+    case "operations": return <Operations v={view} />;
     case "discussion": return <Discussion v={view} />;
     case "voting": return <Voting v={view} />;
     case "results": return <Results v={view} />;
@@ -89,38 +90,63 @@ function Lobby({ v }: { v: View }) {
   );
 }
 
-function Briefing({ v }: { v: View }) {
-  const c = v.myCard!;
-  const youReady = (v.readyCount ?? 0) >= 0; // readiness reflected by server when phase advances
-  const needPick = c.needsPick && !c.pickedName;
+function Assignments({ v }: { v: View }) {
   return (
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
-        <img className="team-coin" src={coin(v.myTeam!)} width={120} height={120} alt="" />
+        <div className="muted">فريقك (سرّي — لك انت بس)</div>
+        <img className="team-coin" src={coin(v.myTeam!)} width={130} height={130} alt="" />
         <div className={`team-title ${v.myTeam}`}>{TEAM[v.myTeam!]}</div>
+        <div className="note">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."}</div>
         {v.teammates && (
-          <div className="muted">العملاء معك: <b>{v.teammates.length ? v.teammates.join("، ") : "— (انت لحالك)"}</b></div>
+          <div className="result-line">العملاء معك: <b>{v.teammates.length ? v.teammates.join("، ") : "— (انت لحالك)"}</b></div>
         )}
-        <div className="divider" />
-        <div className="op-title">عمليتك: {c.title}</div>
-        <div className="note">{c.body}</div>
-        {c.advice && <div className="advice">نصيحة: {c.advice}</div>}
-
-        {c.needsPick && (
-          <div className="grid">
-            {v.players.filter((p) => p.seat !== v.you.seat).map((p) => (
-              <button key={p.seat} className={`choice ${c.pickedName === p.name ? "sel" : ""}`} onClick={() => emit("op:pick", { targetSeat: p.seat })}>{p.name}</button>
-            ))}
-          </div>
-        )}
-        {c.result && <div className="result-line">{c.result}</div>}
-        {v.revealedToYou && v.revealedToYou.map((r, i) => <div key={i} className="result-line alt">{r}</div>)}
-
-        <button className="btn" disabled={!!needPick} onClick={() => emit("op:ready")}>{needPick ? "اختر لاعب أول" : "جاهز ✓"}</button>
+        <div className="muted">بعد ما تجهزون، تبدأ العمليات بالدور.</div>
+        <button className="btn" onClick={() => emit("assign:ready")}>قرأت دوري ✓</button>
         <div className="muted">جاهزين: {v.readyCount}/{v.players.length}</div>
       </div>
     </div>
+  );
+}
+
+function Operations({ v }: { v: View }) {
+  const t = v.turn!;
+  return (
+    <div className="screen">
+      <Header v={v} />
+      <div className="card stack center">
+        <div className="muted">العمليات — بالدور · {t.index + 1}/{t.total}</div>
+        {t.mine ? <MyTurn v={v} /> : (
+          <>
+            <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين…</div>
+            <div className="muted">ينفّذ عمليته بسرّية. استنى دورك.</div>
+          </>
+        )}
+        {v.revealedToYou && v.revealedToYou.map((r, i) => <div key={i} className="result-line alt">{r}</div>)}
+      </div>
+    </div>
+  );
+}
+
+function MyTurn({ v }: { v: View }) {
+  const c = v.myCard!;
+  const needPick = c.needsPick && !c.pickedName;
+  return (
+    <>
+      <div className="op-title">دورك — {c.title}</div>
+      <div className="note">{c.body}</div>
+      {c.advice && <div className="advice">نصيحة: {c.advice}</div>}
+      {c.needsPick && (
+        <div className="grid">
+          {v.players.filter((p) => p.seat !== v.you.seat).map((p) => (
+            <button key={p.seat} className={`choice ${c.pickedName === p.name ? "sel" : ""}`} onClick={() => emit("op:pick", { targetSeat: p.seat })}>{p.name}</button>
+          ))}
+        </div>
+      )}
+      {c.result && <div className="result-line">{c.result}</div>}
+      <button className="btn" disabled={!!needPick} onClick={() => emit("op:done")}>{needPick ? "اختر لاعب أول" : "خلّصت دوري ✓"}</button>
+    </>
   );
 }
 
