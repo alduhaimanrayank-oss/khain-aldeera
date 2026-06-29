@@ -126,7 +126,8 @@ describe("PLAYTEST — 20 narrated games", () => {
     const agg: Flags = { selfRef: 0, infoUntrue: 0, khasmainSelf: 0, trivialReveal: 0, crossContra: 0 };
     // 20 games: mix of default / 1-agent / 2-agent, n cycling
     const configs: (number | undefined)[] = [undefined, undefined, 1, 2, undefined, 1, 2, undefined, undefined, 1, 2, undefined, undefined, 1, 2, undefined, undefined, 2, 1, undefined];
-    const verbose = process.env.PLAYTEST === "1"; // run `PLAYTEST=1 npx vitest ...` to see transcripts
+    // run `PLAYTEST=1 npx vitest ...` to see transcripts (typed access; no @types/node needed)
+    const verbose = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PLAYTEST === "1";
     for (let i = 0; i < 20; i++) {
       const n = 5 + (i % 6);
       const f = transcript(n, configs[i], createRng(i * 257 + 11), verbose && i < 12).flags;
