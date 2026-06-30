@@ -79,6 +79,7 @@ export interface C2S {
   "op:ack": () => void; // نقطة تفتيش: chosen player closed the private message
   "host:startVoting": () => void;
   "vote:cast": (p: { targetSeat: number }) => void;
+  "host:showResults": () => void; // host reveals the result once all votes are in
   "host:playAgain": () => void;
   "host:toLobby": () => void;
   "room:restart": () => void; // anyone — re-deal same players mid-game

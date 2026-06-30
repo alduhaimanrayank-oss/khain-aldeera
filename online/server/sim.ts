@@ -40,6 +40,7 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
         }
         if (v.phase === "discussion" && v.you.isHost && acted !== "disc") { acted = "disc"; setTimeout(() => s.emit("host:startVoting"), 60); }
         if (v.phase === "voting" && voted < 0) { voted = seat === 0 ? 1 : 0; s.emit("vote:cast", { targetSeat: voted }); } // pile on seat 0
+        if (v.phase === "voting" && v.you.isHost && (v.votedCount ?? 0) >= N) s.emit("host:showResults");
         if (v.phase === "results" && v.you.isHost) { sockets.forEach((x) => x.close()); resolve(v.result!); }
       });
       return s;

@@ -33,6 +33,7 @@ function mkClient(idx: number) {
     }
     if (v.phase === "discussion" && v.you.isHost && acted !== "discussion") { acted = "discussion"; setTimeout(() => s.emit("host:startVoting"), 100); }
     if (v.phase === "voting" && votedSeat < 0) { votedSeat = (seat + 1) % N; s.emit("vote:cast", { targetSeat: votedSeat }); }
+    if (v.phase === "voting" && v.you.isHost && (v.votedCount ?? 0) >= N) s.emit("host:showResults");
     if (v.phase === "results" && v.you.isHost && acted !== "results") {
       acted = "results";
       const r = v.result!;

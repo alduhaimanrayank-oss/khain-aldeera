@@ -103,18 +103,30 @@ body {
 .shared-banner { background: rgba(217,184,138,.14); border: 1px solid var(--sand); border-radius: 12px; padding: 10px 14px; font-weight: 700; color: var(--sand); }
 .msg-closed { background: var(--surface-2); border: 1px dashed var(--sand); border-radius: 12px; padding: 16px; font-size: 17px; }
 
-/* results: "تم القبض" stamp */
-.stamp { font-family: var(--display); font-size: 30px; color: #f0c4ba; border: 3px solid #a14a3b; border-radius: 12px;
-  padding: 4px 18px; transform: rotate(-7deg); background: rgba(138,59,46,.15); box-shadow: 0 4px 14px #0007;
-  letter-spacing: 2px; animation: stampIn .3s cubic-bezier(.2,1.5,.4,1) both; }
-@keyframes stampIn { from { opacity: 0; transform: rotate(-7deg) scale(2.2); } to { opacity: 1; transform: rotate(-7deg) scale(1); } }
+/* results reveal timeline */
+.jail-block { display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transition: transform .6s cubic-bezier(.2,.7,.2,1); transform-origin: top center; }
+.jail-block.lifted { transform: scale(.6); }
+.jail-name-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; }
 
-/* results: 3D flipping coin reveal */
-.coin3d { width: 130px; height: 130px; perspective: 700px; margin: 6px 0; }
+/* "تم القبض" — translucent stamp layered ON TOP of the name */
+.stamp { font-family: var(--display); font-size: 34px; color: rgba(240,196,186,.92); border: 3px solid rgba(200,90,70,.85);
+  border-radius: 12px; padding: 2px 16px; transform: rotate(-8deg); background: rgba(138,59,46,.18);
+  box-shadow: 0 4px 14px #0006; letter-spacing: 2px; text-shadow: 0 1px 2px #0008; }
+.stamp.overlay { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content;
+  display: flex; align-items: center; justify-content: center; animation: stampIn .45s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes stampIn { from { opacity: 0; transform: rotate(-8deg) scale(2.6); } to { opacity: .96; transform: rotate(-8deg) scale(1); } }
+
+/* big centered 3D coin — long, decelerating spin (transition set inline) */
+.coin3d { width: 160px; height: 160px; perspective: 850px; margin: 10px auto; }
+.coin3d.big { width: 210px; height: 210px; }
 .coin3d-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.coin3d.spin .coin3d-inner { animation: coinspin .45s linear infinite; }
-.coin3d.landed .coin3d-inner { transition: transform .7s cubic-bezier(.15,.85,.25,1); }
 .coin-face { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
-  backface-visibility: hidden; filter: drop-shadow(0 5px 12px #000a); }
+  backface-visibility: hidden; filter: drop-shadow(0 6px 16px #000b); }
 .coin-face.back { transform: rotateY(180deg); }
-@keyframes coinspin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+
+/* staggered reveals */
+.reveal-pop { animation: popIn .5s cubic-bezier(.2,1.4,.3,1) both; }
+@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+.reveal-row { animation: rowIn .45s ease both; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }

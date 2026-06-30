@@ -187,7 +187,11 @@ export class Room {
     const seat = this.seatOf(by);
     if (seat < 0 || targetSeat < 0 || targetSeat >= this.seats.length) return;
     this.votes.set(seat, targetSeat);
-    if (this.votes.size >= this.seats.length) this.tally();
+  }
+  // host reveals once everyone has voted → tally + move to results (every client animates together)
+  showResults(by: string) {
+    if (!this.isHost(by) || this.phase !== "voting" || this.votes.size < this.seats.length) return;
+    this.tally();
   }
   private tally() {
     const counts = new Map<number, number>();

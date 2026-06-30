@@ -98,7 +98,7 @@ function Lobby({ v }: { v: View }) {
         <div className="list">
           {v.players.map((p) => (
             <div className="prow" key={p.seat}>
-              <span>{p.name} {p.isHost ? "👑" : ""}</span>
+              <span>{p.name}{p.isHost ? <span className="muted"> · المضيف</span> : ""}</span>
               <span className={p.connected ? "dot on" : "dot"} />
             </div>
           ))}
@@ -249,12 +249,13 @@ function MyTurn({ v }: { v: View }) {
   const isEteraf = c.type === "eteraf";
   const isSudfa = c.type === "sudfa";
 
-  // 1) cover — you open it yourself before interacting
+  // 1) cover — you open it yourself before interacting. Show only the PUBLIC label
+  //    (e.g. «برقية») so the secret subtype (غرام/خبر/…) stays hidden until you open it.
   if (!opened) {
     return (
       <>
         <div className="muted">دورك — العملية لك بس، الباقي ما يشوفون محتواها</div>
-        <div className="op-title">{c.title}</div>
+        <div className="op-title">{v.turn!.publicLabel}</div>
         <button className="btn" onClick={() => setOpened(true)}>افتح العملية ←</button>
       </>
     );
@@ -306,7 +307,7 @@ function IncomingMessage({ v }: { v: View }) {
       <div className="op-title">نقطة تفتيش</div>
       {!open ? (
         <>
-          <div className="msg-closed">📩 وصلتك رسالة سرّية من <b>{m.from}</b></div>
+          <div className="msg-closed">وصلتك رسالة سرّية من <b>{m.from}</b></div>
           <div className="muted">الطاولة تعرف إنك انت اللي يفتّش <b>{m.from}</b>، بس ما يدرون وش فيها.</div>
           <button className="btn" onClick={() => setOpen(true)}>افتح الرسالة ←</button>
         </>
@@ -336,7 +337,7 @@ function SharedScreen({ v }: { v: View }) {
 function SudfaPanel({ withName, text, acked }: { withName: string; text?: string; acked: boolean }) {
   return (
     <>
-      <div className="shared-banner">👁️ انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
+      <div className="shared-banner">انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
       {text && <div className="result-line">{text}</div>}
       {acked ? (
         <div className="muted">✓ اعتمدت — بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور.</div>
@@ -369,6 +370,7 @@ function Discussion({ v }: { v: View }) {
 }
 
 function Voting({ v }: { v: View }) {
+  const allVoted = (v.votedCount ?? 0) >= v.players.length;
   return (
     <div className="screen">
       <Header v={v} />
@@ -378,7 +380,13 @@ function Voting({ v }: { v: View }) {
           <>
             <div className="result-line">✓ صوتك انسجّل — سرّي</div>
             <div className="muted">صوّتوا: {v.votedCount}/{v.players.length}</div>
-            <div className="muted">ننتظر الباقي…</div>
+            {allVoted ? (
+              v.you.isHost
+                ? <button className="btn danger" onClick={() => emit("host:showResults")}>اكشف النتيجة</button>
+                : <div className="muted">صوّتوا الكل — المضيف بيكشف النتيجة…</div>
+            ) : (
+              <div className="muted">ننتظر الباقي…</div>
+            )}
           </>
         ) : (
           <div className="grid">
@@ -394,12 +402,15 @@ function Voting({ v }: { v: View }) {
   );
 }
 
-// the reveal suspense after the last vote — stamp + spinning coin → the jailed player's true team
-function CoinFlip({ team, spinning }: { team: string; spinning: boolean }) {
-  const landed = team === "agents" ? "rotateY(900deg)" : "rotateY(720deg)"; // front=loyalists, back=agents
+// the coin: lands on the jailed player's true team after a long, decelerating spin
+function CoinFlip({ team }: { team: string }) {
+  const [spun, setSpun] = useState(false);
+  useEffect(() => { const id = requestAnimationFrame(() => setSpun(true)); return () => cancelAnimationFrame(id); }, []);
+  const end = team === "agents" ? 2340 : 2160; // front=loyalists (×6 turns), back=agents (×6.5 turns)
   return (
-    <div className={`coin3d ${spinning ? "spin" : "landed"}`}>
-      <div className="coin3d-inner" style={spinning ? undefined : { transform: landed }}>
+    <div className="coin3d big">
+      <div className="coin3d-inner"
+        style={{ transform: `rotateY(${spun ? end : 0}deg)`, transition: spun ? "transform 3.4s cubic-bezier(.13,.66,.12,1)" : "none" }}>
         <img className="coin-face front" src="/logo-loyalists.png" alt="" />
         <img className="coin-face back" src="/logo-agents.png" alt="" />
       </div>
@@ -407,79 +418,90 @@ function CoinFlip({ team, spinning }: { team: string; spinning: boolean }) {
   );
 }
 
-function FlipStage({ v, jailed, onDone }: { v: View; jailed: { name: string; team: string }; onDone: () => void }) {
-  const [revealed, setRevealed] = useState(false);
-  useEffect(() => { const id = setTimeout(() => setRevealed(true), 1900); return () => clearTimeout(id); }, []);
-  return (
-    <div className="screen">
-      <Header v={v} />
-      <div className="card stack center">
-        <div className="stamp">تم القبض</div>
-        <div className="huge">{jailed.name}</div>
-        <CoinFlip team={jailed.team} spinning={!revealed} />
-        {revealed ? (
-          <>
-            <div className={`team-title ${jailed.team}`}>طلع من {TEAM[jailed.team]}!</div>
-            <button className="btn" onClick={onDone}>النتيجة الكاملة ←</button>
-          </>
-        ) : (
-          <div className="muted">نكشف هويته الحقيقية…</div>
-        )}
-      </div>
-    </div>
-  );
-}
-
+// Auto-playing reveal timeline (every client runs it the moment the host reveals):
+//  0 name → 1 «تم القبض» stamp on the name → 2 coin spins → 3 «كان من …!» →
+//  4 name+stamp recede to the top → 5 winners then losers animate in one-by-one.
 function Results({ v }: { v: View }) {
   const r = v.result!;
   const jailedRow = r.jailedName ? r.rows.find((x) => x.name === r.jailedName) ?? null : null;
-  const [stage, setStage] = useState<"flip" | "full">(jailedRow ? "flip" : "full");
-  if (stage === "flip" && jailedRow) {
-    return <FlipStage v={v} jailed={jailedRow} onDone={() => setStage("full")} />;
-  }
-  const winners = r.rows.filter((x) => x.won);
-  const losers = r.rows.filter((x) => !x.won);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const deltas = jailedRow ? [700, 1000, 3400, 1400, 500] : [600]; // ms between steps
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let acc = 0;
+    deltas.forEach((d, i) => { acc += d; timers.push(setTimeout(() => setStep(i + 1), acc)); });
+    return () => timers.forEach(clearTimeout);
+  }, [jailedRow]);
+
+  const bodyVisible = jailedRow ? step >= 5 : step >= 1;
   return (
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
-        <div className="muted">{r.jailedName ? "تم القبض على" : "تعادل التصويت"}</div>
-        <div className="huge">{r.jailedName ?? "ما أحد انسجن"}</div>
-        <div className="divider" />
-        {r.winningTeam === "none" ? (
-          <div className="team-title agent">🔥 الانتحاري حرق الجولة</div>
+        {jailedRow ? (
+          <div className={`jail-block ${step >= 4 ? "lifted" : ""}`}>
+            <div className="jail-name-wrap">
+              <div className="huge">{jailedRow.name}</div>
+              {step >= 1 && <div className="stamp overlay">تم القبض</div>}
+            </div>
+            {step >= 2 && step < 4 && <CoinFlip team={jailedRow.team} />}
+            {step >= 3 && <div className={`team-title ${jailedRow.team} reveal-pop`}>كان من {TEAM[jailedRow.team]}!</div>}
+          </div>
         ) : (
-          <div className="victory">
-            <img className="team-coin" src={coin(r.winningTeam)} width={84} height={84} alt="" />
-            <div className="team-title big">فازت {TEAM[r.winningTeam]} 🏆</div>
-          </div>
+          <>
+            <div className="muted">تعادل التصويت</div>
+            <div className="huge">ما أحد انسجن</div>
+          </>
         )}
-        {r.tally.length > 0 && (
-          <div className="list w100">
-            <div className="muted">الأصوات</div>
-            {r.tally.map((t) => <div className="prow" key={t.name}><span>{t.name}</span><span className="pill neutral">{t.votes}</span></div>)}
-          </div>
-        )}
-        <ResultGroup title="الفايزين 🏆" color="#6fd49a" rows={winners} />
-        <ResultGroup title="الخسرانين" color="#ef8276" rows={losers} />
-        {v.you.isHost ? (
-          <div className="row w100">
-            <button className="btn" onClick={() => emit("host:playAgain")}>جولة جديدة</button>
-            <button className="btn ghost" onClick={() => emit("host:toLobby")}>للوبي</button>
-          </div>
-        ) : <div className="muted">المضيف يبدأ الجولة الجاية…</div>}
+
+        {bodyVisible && <ResultsBody v={v} r={r} />}
       </div>
     </div>
   );
 }
 
-function ResultGroup({ title, color, rows }: { title: string; color: string; rows: { name: string; team: string; cardLabel: string; reason: string }[] }) {
+function ResultsBody({ v, r }: { v: View; r: NonNullable<View["result"]> }) {
+  const winners = r.rows.filter((x) => x.won);
+  const losers = r.rows.filter((x) => !x.won);
+  // one-by-one stagger: winners title, winner rows, losers title, loser rows, then controls
+  const lTitleIdx = 1 + winners.length;
+  const ctrlIdx = lTitleIdx + 1 + losers.length;
+  const delay = (i: number) => ({ animationDelay: `${i * 0.18}s` });
+  return (
+    <>
+      {r.winningTeam === "none" ? (
+        <div className="team-title agent reveal-pop">الانتحاري حرق الجولة على الكل</div>
+      ) : (
+        <div className="victory reveal-pop">
+          <img className="team-coin" src={coin(r.winningTeam)} width={84} height={84} alt="" />
+          <div className="team-title big">فازت {TEAM[r.winningTeam]}</div>
+        </div>
+      )}
+      <ResultGroup title="الفايزين" color="#6fd49a" rows={winners} startIdx={0} />
+      <ResultGroup title="الخسرانين" color="#ef8276" rows={losers} startIdx={lTitleIdx} />
+      {r.tally.length > 0 && (
+        <div className="list w100 reveal-row" style={delay(ctrlIdx)}>
+          <div className="muted">الأصوات</div>
+          {r.tally.map((t) => <div className="prow" key={t.name}><span>{t.name}</span><span className="pill neutral">{t.votes}</span></div>)}
+        </div>
+      )}
+      {v.you.isHost ? (
+        <div className="row w100 reveal-row" style={delay(ctrlIdx + 1)}>
+          <button className="btn" onClick={() => emit("host:playAgain")}>جولة جديدة</button>
+          <button className="btn ghost" onClick={() => emit("host:toLobby")}>للوبي</button>
+        </div>
+      ) : <div className="muted reveal-row" style={delay(ctrlIdx + 1)}>المضيف يبدأ الجولة الجاية…</div>}
+    </>
+  );
+}
+
+function ResultGroup({ title, color, rows, startIdx }: { title: string; color: string; startIdx: number; rows: { name: string; team: string; cardLabel: string; reason: string }[] }) {
   if (!rows.length) return null;
   return (
     <div className="w100">
-      <div className="op-title" style={{ color }}>{title}</div>
+      <div className="op-title reveal-row" style={{ color, animationDelay: `${startIdx * 0.18}s` }}>{title}</div>
       {rows.map((x, i) => (
-        <div className="result-row" key={i}>
+        <div className="result-row reveal-row" key={i} style={{ animationDelay: `${(startIdx + 1 + i) * 0.18}s` }}>
           <img className="team-coin sm" src={coin(x.team)} width={30} height={30} alt="" />
           <div className="grow">
             <div><b>{x.name}</b> <span className="muted">· {x.cardLabel}</span></div>
