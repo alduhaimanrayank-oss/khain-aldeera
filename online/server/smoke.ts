@@ -21,12 +21,15 @@ function mkClient(idx: number) {
     if (v.phase === "assignments" && acted !== "assignments") { acted = "assignments"; s.emit("assign:ready"); }
     if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
     if (v.phase === "operations") {
+      const ti = v.turn?.index ?? -1;
       if (v.turn?.mine) {
         const c = v.myCard;
         if (c?.needsPick && !c.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
-        if (c?.type === "eteraf") { /* wait for target ack */ } else s.emit("op:done");
+        if (c?.type === "eteraf") { /* wait for target */ }
+        else if (c?.type === "sudfa") { if (ackedTurn !== ti) { ackedTurn = ti; s.emit("op:ack"); } }
+        else s.emit("op:done");
       }
-      if (v.incomingMessage && ackedTurn !== v.turn?.index) { ackedTurn = v.turn!.index; s.emit("op:ack"); }
+      if ((v.incomingMessage || v.sharedResult) && ackedTurn !== ti) { ackedTurn = ti; s.emit("op:ack"); }
     }
     if (v.phase === "discussion" && v.you.isHost && acted !== "discussion") { acted = "discussion"; setTimeout(() => s.emit("host:startVoting"), 100); }
     if (v.phase === "voting" && votedSeat < 0) { votedSeat = (seat + 1) % N; s.emit("vote:cast", { targetSeat: votedSeat }); }

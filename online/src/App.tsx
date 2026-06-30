@@ -279,11 +279,7 @@ function MyTurn({ v }: { v: View }) {
       )}
 
       {isSudfa && picked && (
-        <>
-          <div className="shared-banner">👁️ انت و <b>{c.pickedName}</b> تشوفون نفس الشاشة</div>
-          {c.result && <div className="result-line">{c.result}</div>}
-          <button className="btn" onClick={() => emit("op:done")}>خلّصت دوري ✓</button>
-        </>
+        <SudfaPanel withName={c.pickedName!} text={c.result} acked={!!c.acked} />
       )}
 
       {isEteraf && picked && (
@@ -326,15 +322,27 @@ function IncomingMessage({ v }: { v: View }) {
   );
 }
 
-// صدفة حِرجة — you + the holder share the same screen and see the same result
+// صدفة حِرجة — you + the holder share the same screen; BOTH confirm before the turn moves on
 function SharedScreen({ v }: { v: View }) {
   const s = v.sharedResult!;
   return (
     <>
       <div className="op-title">صدفة حِرجة</div>
-      <div className="shared-banner">👁️ انت و <b>{s.with}</b> تشوفون نفس الشاشة</div>
-      <div className="result-line">{s.text}</div>
-      <div className="muted">{s.with} بيكمّل وينتقل الدور…</div>
+      <SudfaPanel withName={s.with} text={s.text} acked={!!s.youAcked} />
+    </>
+  );
+}
+
+function SudfaPanel({ withName, text, acked }: { withName: string; text?: string; acked: boolean }) {
+  return (
+    <>
+      <div className="shared-banner">👁️ انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
+      {text && <div className="result-line">{text}</div>}
+      {acked ? (
+        <div className="muted">✓ اعتمدت — بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور.</div>
+      ) : (
+        <button className="btn" onClick={() => emit("op:ack")}>اعتمدت ✓</button>
+      )}
     </>
   );
 }

@@ -28,13 +28,15 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
         }
         if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
         if (v.phase === "operations") {
+          const ti = v.turn?.index ?? -1;
           if (v.turn?.mine) {
             const c = v.myCard;
             if (c?.needsPick && !c.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
-            if (c?.type === "eteraf") return; // picked → wait for the chosen player to close the message
-            s.emit("op:done");
+            if (c?.type === "eteraf") return; // wait for the chosen player to close the message
+            if (c?.type === "sudfa") { if (ackedTurn !== ti) { ackedTurn = ti; s.emit("op:ack"); } return; } // holder confirms the shared screen
+            s.emit("op:done"); // passive card
           }
-          if (v.incomingMessage && ackedTurn !== v.turn?.index) { ackedTurn = v.turn!.index; s.emit("op:ack"); } // close the confession
+          if ((v.incomingMessage || v.sharedResult) && ackedTurn !== ti) { ackedTurn = ti; s.emit("op:ack"); } // chosen player confirms
         }
         if (v.phase === "discussion" && v.you.isHost && acted !== "disc") { acted = "disc"; setTimeout(() => s.emit("host:startVoting"), 60); }
         if (v.phase === "voting" && voted < 0) { voted = seat === 0 ? 1 : 0; s.emit("vote:cast", { targetSeat: voted }); } // pile on seat 0

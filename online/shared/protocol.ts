@@ -19,6 +19,7 @@ export interface CardView {
   needsPick?: boolean; // صدفة / نقطة تفتيش
   pickedName?: string;
   result?: string; // private result after picking (or being targeted)
+  acked?: boolean; // صدفة: this player already confirmed the shared screen
 }
 
 export interface ResultsView {
@@ -51,7 +52,7 @@ export interface View {
   turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string; publicDesc: string; targetName?: string };
   myCard?: CardView; // present only on YOUR turn
   incomingMessage?: { from: string; team: Team }; // نقطة تفتيش: a private message to you (open → close)
-  sharedResult?: { with: string; text: string }; // صدفة حِرجة: you + the holder see the same result
+  sharedResult?: { with: string; text: string; youAcked?: boolean }; // صدفة حِرجة: you + the holder see the same result (both confirm)
 
   // discussion (public board)
   board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string }[];

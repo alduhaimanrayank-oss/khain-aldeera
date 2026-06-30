@@ -48,6 +48,7 @@ export class Room {
   agentCount?: number; // host override; undefined = default round(n/3)
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
+  opAcks = new Set<number>(); // operations: who confirmed the active interactive op (صدفة needs both sides)
   assignReady = new Set<number>(); // assignments continued (own pace)
   order: number[] = []; // operations: randomized turn order (seats) — NOT join order
   turn = 0; // operations: index into `order`; one player at a time
@@ -100,7 +101,7 @@ export class Room {
 
   canStart() { return this.seats.length === PLAYERS; }
 
-  private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
+  private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; }
 
   start(by: string): boolean {
@@ -150,20 +151,30 @@ export class Room {
     const seat = this.seatOf(by);
     if (seat !== this.currentSeat()) return;
     const t = this.player(seat).card.type;
-    if (t === "eteraf") return; // نقطة تفتيش advances only when the CHOSEN player closes the message
-    if (t === "sudfa" && !this.picks.has(seat)) return; // must pick first
+    if (t === "eteraf" || t === "sudfa") return; // interactive — advance via op:ack (both sides)
     this.advanceTurn();
   }
-  // نقطة تفتيش: the chosen player opened + closed the private confession → move on
+  // both interactive ops advance via acknowledgement:
+  //   نقطة تفتيش → only the CHOSEN player closes the confession
+  //   صدفة حِرجة → BOTH the holder and the chosen player must confirm the shared screen
   opAckBy(by: string) {
     if (this.phase !== "operations") return;
     const cur = this.currentSeat();
-    if (this.player(cur).card.type !== "eteraf") return;
+    const t = this.player(cur).card.type;
     const target = this.picks.get(cur);
-    if (target == null || this.seatOf(by) !== target) return;
-    this.advanceTurn();
+    const seat = this.seatOf(by);
+    if (seat < 0 || target == null) return;
+    if (t === "eteraf") {
+      if (seat !== target) return; // only the chosen player closes it
+      this.advanceTurn();
+    } else if (t === "sudfa") {
+      if (seat !== cur && seat !== target) return; // only the two who share the screen
+      this.opAcks.add(seat);
+      if (this.opAcks.has(cur) && this.opAcks.has(target)) this.advanceTurn();
+    }
   }
   private advanceTurn() {
+    this.opAcks.clear();
     this.turn += 1;
     if (this.turn >= this.order.length) this.phase = "discussion";
   }
@@ -247,8 +258,8 @@ export class Room {
       if (seat === cur) base.myCard = this.describeCard(cur); // only the active player sees content
       // نقطة تفتيش: a private confession lands on the chosen player (they open → close it)
       if (holder.card.type === "eteraf" && target === seat) base.incomingMessage = { from: this.nameAt(cur), team: holder.team };
-      // صدفة حِرجة: you + the holder look at the same shared result
-      if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: sudfaResult(holder.team, this.player(seat).team) };
+      // صدفة حِرجة: you + the holder look at the same shared result; BOTH confirm to advance
+      if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: `النتيجة: ${sudfaResult(holder.team, this.player(seat).team)}`, youAcked: this.opAcks.has(seat) };
       return base;
     }
 
@@ -301,7 +312,7 @@ export class Room {
       case "intihari": return { type: p.card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
       case "sayda": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `صدت ${nm(pr[0])} و ${nm(pr[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` }; }
       case "khasmain": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `${nm(pr[0])} و ${nm(pr[1])} ضد بعض — بس ما تدري مين مع أي فريق.` }; }
-      case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.player(picked).team)}` : undefined };
+      case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.player(picked).team)}` : undefined, acked: this.opAcks.has(seat) };
       case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين تبلّغه — بتوصله رسالة سرّية إنك ${TEAM_LABEL[p.team]}.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }
