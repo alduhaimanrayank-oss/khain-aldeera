@@ -79,6 +79,8 @@ body {
 .team-title { font-family: var(--display); font-size: 40px; }
 .team-title.big { font-size: 34px; }
 .op-title { font-family: var(--display); font-size: 26px; color: var(--sand); }
+.op-title.xl { font-size: 54px; line-height: 1.15; }
+.team-logo { align-self: center; margin: 6px 0 2px; }
 .note { line-height: 1.9; }
 .advice { color: var(--sand); font-size: 14px; }
 .result-line { background: rgba(92,110,58,.18); border: 1px solid rgba(92,110,58,.5); border-radius: 12px; padding: 12px; font-weight: 700; }
@@ -96,11 +98,19 @@ body {
 .reason { color: var(--muted); font-size: 13px; }
 .warn { background: rgba(138,59,46,.22); border: 1px solid rgba(138,59,46,.6); color: #f0c4ba; border-radius: 12px; padding: 10px 14px; font-weight: 600; }
 
-/* a hoverable public operation name (others mouse over to learn what it does) */
-.op-name { color: var(--sand); font-weight: 700; border-bottom: 2px dotted var(--sand); cursor: help; }
+/* public operation name with an in-game tooltip (hover/focus to read what it does) */
+.op-name-wrap { position: relative; display: inline-flex; justify-content: center; margin-top: 2px; }
+.op-name { font-family: var(--display); font-size: 36px; color: var(--sand); cursor: default; }
+.op-tip { position: absolute; bottom: 122%; left: 50%; transform: translateX(-50%) translateY(6px);
+  width: max-content; max-width: 260px; background: #241910; color: var(--text); border: 1px solid var(--border);
+  border-radius: 12px; padding: 9px 13px; font-size: 13px; line-height: 1.7; box-shadow: 0 12px 28px #000a;
+  opacity: 0; pointer-events: none; transition: opacity .16s ease, transform .16s ease; z-index: 40; }
+.op-tip::after { content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: var(--border); }
+.op-name-wrap:hover .op-tip, .op-name:focus + .op-tip { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* نقطة تفتيش private message + صدفة حِرجة shared screen */
-.shared-banner { background: rgba(217,184,138,.14); border: 1px solid var(--sand); border-radius: 12px; padding: 10px 14px; font-weight: 700; color: var(--sand); }
+/* صدفة حِرجة "same screen" — a light note above, not a heavy banner */
+.share-note { color: var(--muted); font-size: 14px; }
 .msg-closed { background: var(--surface-2); border: 1px dashed var(--sand); border-radius: 12px; padding: 16px; font-size: 17px; }
 
 /* results reveal timeline */

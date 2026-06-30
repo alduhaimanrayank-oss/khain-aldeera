@@ -152,8 +152,7 @@ function Assignments({ v }: { v: View }) {
         <div className="card stack center">
           <div className="op-title">انطلقت الجولة</div>
           <div className="note">
-            بنوزّع عليكم <b>فِرَقكم السرّية</b>. كل واحد يطالع فريقه <b>لحاله</b> وما حد يدري فريق الثاني.
-            اقرأه زين واحفظ مين معك، وبعدها كمّل. لما <b>الكل</b> يكمّلون، ننتقل لمرحلة العمليات.
+            تم تعيينك في فريق سري. كل واحد يطالع فريقه لحاله وما احد يعرف فريق الثاني. اقراه زين واحفظه.
           </div>
           <button className="btn" onClick={() => setStep("team")}>اعرض فريقي ←</button>
         </div>
@@ -168,14 +167,13 @@ function Assignments({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
-        <div className="muted">فريقك (سرّي — لك انت بس)</div>
-        <img className="team-coin" src={coin(v.myTeam!)} width={130} height={130} alt="" />
+        <img className="team-coin team-logo" src={coin(v.myTeam!)} width={150} height={150} alt="" />
         <div className={`team-title ${v.myTeam}`}>{TEAM[v.myTeam!]}</div>
-        <div className="note">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."}</div>
+        <div className="note">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل." : "تربح إذا انسجن بريء."}</div>
         {v.teammates && (
           <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
         )}
-        <div className="muted">حفظت فريقك؟ كمّل — بيختفي عن شاشتك.</div>
+        <div className="muted">حفظت فريقك؟ كمّل.</div>
         <button className="btn" onClick={() => emit("assign:ready")}>متابعة ←</button>
         <button className="btn link" onClick={() => setStep("intro")}>رجوع</button>
       </div>
@@ -188,10 +186,9 @@ function OpsIntro({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
-        <div className="op-title">مرحلة العمليات</div>
+        <div className="op-title xl">مرحلة العمليات</div>
         <div className="note">
-          الحين كل لاعب <b>بدوره</b> ينفّذ عمليته بسرّية، والباقي يشوفون <b>مين دوره ووش نوع عمليته</b> بس —
-          مو محتواها. لما يخلّص الكل، نفتح <b>المجلس للنقاش</b>.
+          كل لاعب بدوره ينفّذ عمليته بسرّية، والباقين يشوفون مين دوره ونوع عمليته. لما يخلّص الكل، نفتح المجلس للنقاش.
         </div>
         <div className="muted">الترتيب عشوائي — مو حسب من دخل أول.</div>
         {v.you.isHost ? (
@@ -210,7 +207,6 @@ function Operations({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
-        <div className="muted">العمليات — بالدور · {t.index + 1}/{t.total}</div>
         {t.mine ? (
           <MyTurn key={t.index} v={v} />
         ) : v.incomingMessage ? (
@@ -230,14 +226,19 @@ function Bystander({ v }: { v: View }) {
   const t = v.turn!;
   return (
     <>
-      <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين…</div>
-      <div className="note">
-        معه <span className="op-name" title={t.publicDesc}>{t.publicLabel}</span> ويتعامل معها الحين.
-        {t.targetName && <> ← اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b></>}
-      </div>
-      <div className="muted">مرّر بالماوس على اسم العملية تعرف وش تسوي.</div>
-      <div className="muted">استنى دورك — بيكمّل ويجي اللي بعده.</div>
+      <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين</div>
+      <OpHover label={t.publicLabel} desc={t.publicDesc} />
     </>
+  );
+}
+
+// the public operation name with an in-game tooltip (hover to read what it does)
+function OpHover({ label, desc }: { label: string; desc: string }) {
+  return (
+    <div className="op-name-wrap">
+      <span className="op-name" tabIndex={0}>{label}</span>
+      <span className="op-tip" role="tooltip">{desc}</span>
+    </div>
   );
 }
 
@@ -337,7 +338,7 @@ function SharedScreen({ v }: { v: View }) {
 function SudfaPanel({ withName, text, acked }: { withName: string; text?: string; acked: boolean }) {
   return (
     <>
-      <div className="shared-banner">انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
+      <div className="share-note">انت و {withName} تشوفون نفس الشاشة</div>
       {text && <div className="result-line">{text}</div>}
       {acked ? (
         <div className="muted">✓ اعتمدت — بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور.</div>
@@ -426,7 +427,7 @@ function Results({ v }: { v: View }) {
   const jailedRow = r.jailedName ? r.rows.find((x) => x.name === r.jailedName) ?? null : null;
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const deltas = jailedRow ? [700, 1000, 3400, 1400, 500] : [600]; // ms between steps
+    const deltas = jailedRow ? [1100, 1500, 4200, 2200, 900] : [1000]; // ms between steps (slow, cinematic)
     const timers: ReturnType<typeof setTimeout>[] = [];
     let acc = 0;
     deltas.forEach((d, i) => { acc += d; timers.push(setTimeout(() => setStep(i + 1), acc)); });
@@ -466,7 +467,7 @@ function ResultsBody({ v, r }: { v: View; r: NonNullable<View["result"]> }) {
   // one-by-one stagger: winners title, winner rows, losers title, loser rows, then controls
   const lTitleIdx = 1 + winners.length;
   const ctrlIdx = lTitleIdx + 1 + losers.length;
-  const delay = (i: number) => ({ animationDelay: `${i * 0.18}s` });
+  const delay = (i: number) => ({ animationDelay: `${i * 0.34}s` });
   return (
     <>
       {r.winningTeam === "none" ? (
@@ -499,9 +500,9 @@ function ResultGroup({ title, color, rows, startIdx }: { title: string; color: s
   if (!rows.length) return null;
   return (
     <div className="w100">
-      <div className="op-title reveal-row" style={{ color, animationDelay: `${startIdx * 0.18}s` }}>{title}</div>
+      <div className="op-title reveal-row" style={{ color, animationDelay: `${startIdx * 0.34}s` }}>{title}</div>
       {rows.map((x, i) => (
-        <div className="result-row reveal-row" key={i} style={{ animationDelay: `${(startIdx + 1 + i) * 0.18}s` }}>
+        <div className="result-row reveal-row" key={i} style={{ animationDelay: `${(startIdx + 1 + i) * 0.34}s` }}>
           <img className="team-coin sm" src={coin(x.team)} width={30} height={30} alt="" />
           <div className="grow">
             <div><b>{x.name}</b> <span className="muted">· {x.cardLabel}</span></div>
