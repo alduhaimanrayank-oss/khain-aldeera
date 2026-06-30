@@ -8,11 +8,10 @@ html, body, #root { margin: 0; height: 100%; }
 body {
   color: var(--text);
   font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
-  /* landscape: darken the left/right so the (portrait) art reads as a wide framed backdrop */
+  /* true landscape art — soft vignette only, so cards/text stay readable */
   background:
-    linear-gradient(90deg, rgba(20,13,7,.92) 0%, rgba(20,13,7,.2) 26%, rgba(20,13,7,.2) 74%, rgba(20,13,7,.92) 100%),
-    radial-gradient(130% 90% at 50% 18%, rgba(42,29,18,.28), rgba(20,13,7,.82)),
-    url("/menu-bg.jpg") center 28% / cover fixed, var(--bg);
+    radial-gradient(125% 95% at 50% 38%, rgba(20,13,7,.32), rgba(20,13,7,.8)),
+    url("/menu-bg.jpg") center / cover fixed, var(--bg);
 }
 .screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 18px; gap: 14px; }
 .card { width: 100%; max-width: 560px; background: linear-gradient(180deg, rgba(255,240,214,.05), rgba(0,0,0,.05)), var(--surface);
