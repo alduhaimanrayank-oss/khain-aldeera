@@ -4,7 +4,23 @@ import { createRng } from "../../src/game/rng";
 import { computeResults } from "../../src/game/winComputation";
 import { CARD_LABEL, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../../src/game/labels";
 import { Player, publicKind, isConditionalWin } from "../../src/types";
+import type { PublicCardKind } from "../../src/types";
 import type { View, RoomPhase, CardView } from "../shared/protocol";
+
+// What the table is told (on hover) about each public operation — never the secret content.
+const PUBLIC_DESC: Record<PublicCardKind, string> = {
+  telegram: "برقية سرّية — نوعها مخفي عن الطاولة، صاحبها بس يدري وش فيها.",
+  sayda: "صِيدَة — صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
+  khasmain: "خصمين — صاحبها يعرف لاعبين على طرفين مختلفين.",
+  sudfa: "صدفة حِرجة — يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
+  eteraf: "نقطة تفتيش — يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
+};
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 
 interface Seat {
   id: string; // stable playerId (survives reconnects)
@@ -32,8 +48,9 @@ export class Room {
   agentCount?: number; // host override; undefined = default round(n/3)
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
-  assignReady = new Set<number>(); // assignments continued (simultaneous)
-  turn = 0; // operations: whose turn (seat); one player at a time
+  assignReady = new Set<number>(); // assignments continued (own pace)
+  order: number[] = []; // operations: randomized turn order (seats) — NOT join order
+  turn = 0; // operations: index into `order`; one player at a time
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
 
@@ -48,6 +65,7 @@ export class Room {
   isHost(id: string) { return id === this.hostId; }
   player(seat: number): Player { return this.game!.players[seat]; }
   nameAt(seat: number) { return this.seats[seat].name; }
+  currentSeat() { return this.order[this.turn]; } // active operator (operations phase)
 
   addPlayer(name: string): { ok: boolean; id?: string; error?: string } {
     if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — استنى الجولة الجاية" };
@@ -82,7 +100,7 @@ export class Room {
 
   canStart() { return this.seats.length === PLAYERS; }
 
-  private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; }
+  private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; }
 
   start(by: string): boolean {
@@ -111,14 +129,18 @@ export class Room {
   }
   // host advances from the ops-intro explanation into the turn-based operations
   startOperations(by: string) {
-    if (this.isHost(by) && this.phase === "opsIntro") { this.phase = "operations"; this.turn = 0; }
+    if (this.isHost(by) && this.phase === "opsIntro") {
+      this.phase = "operations";
+      this.order = shuffle(this.seats.map((_, i) => i)); // randomized — not join order
+      this.turn = 0;
+    }
   }
 
-  // operations: ONE player at a time (turn order)
+  // operations: ONE player at a time (randomized turn order)
   opPick(by: string, targetSeat: number) {
     if (this.phase !== "operations") return;
     const seat = this.seatOf(by);
-    if (seat !== this.turn) return; // only the active player
+    if (seat !== this.currentSeat()) return; // only the active player
     const t = this.player(seat).card.type;
     if ((t !== "sudfa" && t !== "eteraf") || targetSeat === seat || targetSeat < 0 || targetSeat >= this.seats.length) return;
     this.picks.set(seat, targetSeat);
@@ -126,11 +148,24 @@ export class Room {
   opDone(by: string) {
     if (this.phase !== "operations") return;
     const seat = this.seatOf(by);
-    if (seat !== this.turn) return;
+    if (seat !== this.currentSeat()) return;
     const t = this.player(seat).card.type;
-    if ((t === "sudfa" || t === "eteraf") && !this.picks.has(seat)) return; // must pick first
+    if (t === "eteraf") return; // نقطة تفتيش advances only when the CHOSEN player closes the message
+    if (t === "sudfa" && !this.picks.has(seat)) return; // must pick first
+    this.advanceTurn();
+  }
+  // نقطة تفتيش: the chosen player opened + closed the private confession → move on
+  opAckBy(by: string) {
+    if (this.phase !== "operations") return;
+    const cur = this.currentSeat();
+    if (this.player(cur).card.type !== "eteraf") return;
+    const target = this.picks.get(cur);
+    if (target == null || this.seatOf(by) !== target) return;
+    this.advanceTurn();
+  }
+  private advanceTurn() {
     this.turn += 1;
-    if (this.turn >= this.seats.length) this.phase = "discussion";
+    if (this.turn >= this.order.length) this.phase = "discussion";
   }
 
   startVoting(by: string) {
@@ -191,23 +226,29 @@ export class Room {
           .map(({ i }) => this.nameAt(i));
       }
       base.readyCount = this.assignReady.size;
+      base.readySeats = [...this.assignReady];
       return base;
     }
 
     if (this.phase === "operations" && this.game && seat >= 0) {
-      const me = this.player(seat);
-      const activeKind = publicKind(this.player(this.turn).card.type);
-      base.turn = { currentName: this.nameAt(this.turn), mine: seat === this.turn, index: this.turn, total: this.seats.length, publicLabel: PUBLIC_LABEL[activeKind] };
-      if (seat === this.turn) base.myCard = this.describeCard(seat); // only the active player sees content
-      // reveals from operations that targeted me (visible whenever they happened)
-      const notes: string[] = [];
-      for (const [holder, chosen] of this.picks) {
-        if (chosen !== seat) continue;
-        const h = this.player(holder);
-        if (h.card.type === "sudfa") notes.push(`${this.nameAt(holder)} اختارك بصدفة حِرجة → ${sudfaResult(h.team, me.team)}`);
-        if (h.card.type === "eteraf") notes.push(`${this.nameAt(holder)} عند نقطة تفتيش — كشف لك إنه ${TEAM_LABEL[h.team]}`);
-      }
-      base.revealedToYou = notes;
+      const cur = this.currentSeat();
+      const holder = this.player(cur);
+      const kind = publicKind(holder.card.type);
+      const target = this.picks.get(cur);
+      base.turn = {
+        currentName: this.nameAt(cur),
+        mine: seat === cur,
+        index: this.turn,
+        total: this.order.length,
+        publicLabel: PUBLIC_LABEL[kind],
+        publicDesc: PUBLIC_DESC[kind],
+        targetName: target != null ? this.nameAt(target) : undefined, // public: who they chose
+      };
+      if (seat === cur) base.myCard = this.describeCard(cur); // only the active player sees content
+      // نقطة تفتيش: a private confession lands on the chosen player (they open → close it)
+      if (holder.card.type === "eteraf" && target === seat) base.incomingMessage = { from: this.nameAt(cur), team: holder.team };
+      // صدفة حِرجة: you + the holder look at the same shared result
+      if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: sudfaResult(holder.team, this.player(seat).team) };
       return base;
     }
 
@@ -247,7 +288,7 @@ export class Room {
 
   private describeCard(seat: number): CardView {
     const p = this.player(seat);
-    const c = p.card as Record<string, unknown>;
+    const c = p.card as unknown as Record<string, unknown>;
     const nm = (id: string) => this.nameAt(this.game!.players.findIndex((x) => x.id === id));
     const title = CARD_LABEL[p.card.type];
     const picked = this.picks.get(seat);
@@ -261,7 +302,7 @@ export class Room {
       case "sayda": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `صدت ${nm(pr[0])} و ${nm(pr[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` }; }
       case "khasmain": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `${nm(pr[0])} و ${nm(pr[1])} ضد بعض — بس ما تدري مين مع أي فريق.` }; }
       case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.player(picked).team)}` : undefined };
-      case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين يفتّشك.`, needsPick: true, pickedName, result: picked != null ? `كشفت فريقك (${TEAM_LABEL[p.team]}) لـ ${pickedName}.` : undefined };
+      case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين تبلّغه — بتوصله رسالة سرّية إنك ${TEAM_LABEL[p.team]}.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }
 }

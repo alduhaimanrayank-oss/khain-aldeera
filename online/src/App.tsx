@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
 import type { View } from "../shared/protocol";
 
@@ -116,6 +116,52 @@ function Lobby({ v }: { v: View }) {
 }
 
 function Assignments({ v }: { v: View }) {
+  const [step, setStep] = useState<"intro" | "team">("intro");
+  const continued = (v.readySeats ?? []).includes(v.you.seat);
+
+  // 3) waiting — your team is hidden again; see who continued / who's still viewing
+  if (continued) {
+    return (
+      <div className="screen">
+        <Header v={v} />
+        <div className="card stack center">
+          <div className="op-title">تمام ✓</div>
+          <div className="note">فريقك مستخبّي الحين. ننتظر بقية اللاعبين يطالعون فِرَقهم ويكمّلون.</div>
+          <div className="muted">كمّلوا: {v.readyCount}/{v.players.length}</div>
+          <div className="list w100">
+            {v.players.map((p) => {
+              const done = (v.readySeats ?? []).includes(p.seat);
+              return (
+                <div className="prow" key={p.seat}>
+                  <span>{p.name}{p.seat === v.you.seat ? " (أنت)" : ""}</span>
+                  <span className={`pill ${done ? "" : "neutral"}`}>{done ? "كمّل ✓" : "يطالع فريقه…"}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 1) intro — what happens next (each at their own pace)
+  if (step === "intro") {
+    return (
+      <div className="screen">
+        <Header v={v} />
+        <div className="card stack center">
+          <div className="op-title">انطلقت الجولة</div>
+          <div className="note">
+            بنوزّع عليكم <b>فِرَقكم السرّية</b>. كل واحد يطالع فريقه <b>لحاله</b> وما حد يدري فريق الثاني.
+            اقرأه زين واحفظ مين معك، وبعدها كمّل. لما <b>الكل</b> يكمّلون، ننتقل لمرحلة العمليات.
+          </div>
+          <button className="btn" onClick={() => setStep("team")}>اعرض فريقي ←</button>
+        </div>
+      </div>
+    );
+  }
+
+  // 2) the assigned team
   const mates = v.teammates ?? [];
   const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
@@ -129,9 +175,9 @@ function Assignments({ v }: { v: View }) {
         {v.teammates && (
           <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
         )}
-        <div className="muted">اقرأ فريقك زين. بعد ما يكمّل الكل، بنشرح لكم مرحلة العمليات.</div>
+        <div className="muted">حفظت فريقك؟ كمّل — بيختفي عن شاشتك.</div>
         <button className="btn" onClick={() => emit("assign:ready")}>متابعة ←</button>
-        <div className="muted">كمّلوا: {v.readyCount}/{v.players.length}</div>
+        <button className="btn link" onClick={() => setStep("intro")}>رجوع</button>
       </div>
     </div>
   );
@@ -145,8 +191,9 @@ function OpsIntro({ v }: { v: View }) {
         <div className="op-title">مرحلة العمليات</div>
         <div className="note">
           الحين كل لاعب <b>بدوره</b> ينفّذ عمليته بسرّية، والباقي يشوفون <b>مين دوره ووش نوع عمليته</b> بس —
-          مو محتواها. لما يخلّص الكل، نفتح <b>المجلس</b> ثم <b>التصويت</b>.
+          مو محتواها. لما يخلّص الكل، نفتح <b>المجلس للنقاش</b>.
         </div>
+        <div className="muted">الترتيب عشوائي — مو حسب من دخل أول.</div>
         {v.you.isHost ? (
           <button className="btn" onClick={() => emit("host:startOperations")}>ابدأ العمليات ←</button>
         ) : (
@@ -164,36 +211,130 @@ function Operations({ v }: { v: View }) {
       <Header v={v} />
       <div className="card stack center">
         <div className="muted">العمليات — بالدور · {t.index + 1}/{t.total}</div>
-        {t.mine ? <MyTurn v={v} /> : (
-          <>
-            <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين…</div>
-            <div className="note">معه <b style={{ color: "var(--sand)" }}>{t.publicLabel}</b> ويطالعها الحين.</div>
-            <div className="muted">استنى دورك — بيكمّل ويجي اللي بعده.</div>
-          </>
+        {t.mine ? (
+          <MyTurn key={t.index} v={v} />
+        ) : v.incomingMessage ? (
+          <IncomingMessage key={t.index} v={v} />
+        ) : v.sharedResult ? (
+          <SharedScreen v={v} />
+        ) : (
+          <Bystander v={v} />
         )}
-        {v.revealedToYou && v.revealedToYou.map((r, i) => <div key={i} className="result-line alt">{r}</div>)}
       </div>
     </div>
   );
 }
 
-function MyTurn({ v }: { v: View }) {
-  const c = v.myCard!;
-  const needPick = c.needsPick && !c.pickedName;
+// other players: see WHOSE turn + the public op name (hover to learn what it does) + who they chose
+function Bystander({ v }: { v: View }) {
+  const t = v.turn!;
   return (
     <>
-      <div className="op-title">دورك — {c.title}</div>
+      <div className="op-title">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين…</div>
+      <div className="note">
+        معه <span className="op-name" title={t.publicDesc}>{t.publicLabel}</span> ويتعامل معها الحين.
+        {t.targetName && <> ← اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b></>}
+      </div>
+      <div className="muted">مرّر بالماوس على اسم العملية تعرف وش تسوي.</div>
+      <div className="muted">استنى دورك — بيكمّل ويجي اللي بعده.</div>
+    </>
+  );
+}
+
+function MyTurn({ v }: { v: View }) {
+  const c = v.myCard!;
+  const [opened, setOpened] = useState(false);
+  const picked = !!c.pickedName;
+  const needPick = c.needsPick && !picked;
+  const isEteraf = c.type === "eteraf";
+  const isSudfa = c.type === "sudfa";
+
+  // 1) cover — you open it yourself before interacting
+  if (!opened) {
+    return (
+      <>
+        <div className="muted">دورك — العملية لك بس، الباقي ما يشوفون محتواها</div>
+        <div className="op-title">{c.title}</div>
+        <button className="btn" onClick={() => setOpened(true)}>افتح العملية ←</button>
+      </>
+    );
+  }
+
+  // 2) opened — content + interaction
+  return (
+    <>
+      <div className="op-title">{c.title}</div>
       <div className="note">{c.body}</div>
       {c.advice && <div className="advice">نصيحة: {c.advice}</div>}
-      {c.needsPick && (
-        <div className="grid">
-          {v.players.filter((p) => p.seat !== v.you.seat).map((p) => (
-            <button key={p.seat} className={`choice ${c.pickedName === p.name ? "sel" : ""}`} onClick={() => emit("op:pick", { targetSeat: p.seat })}>{p.name}</button>
-          ))}
-        </div>
+
+      {needPick && (
+        <>
+          <div className="grid">
+            {v.players.filter((p) => p.seat !== v.you.seat).map((p) => (
+              <button key={p.seat} className="choice" onClick={() => emit("op:pick", { targetSeat: p.seat })}>{p.name}</button>
+            ))}
+          </div>
+          <div className="muted">اختر لاعب.</div>
+        </>
       )}
-      {c.result && <div className="result-line">{c.result}</div>}
-      <button className="btn" disabled={!!needPick} onClick={() => emit("op:done")}>{needPick ? "اختر لاعب أول" : "خلّصت دوري ✓"}</button>
+
+      {isSudfa && picked && (
+        <>
+          <div className="shared-banner">👁️ انت و <b>{c.pickedName}</b> تشوفون نفس الشاشة</div>
+          {c.result && <div className="result-line">{c.result}</div>}
+          <button className="btn" onClick={() => emit("op:done")}>خلّصت دوري ✓</button>
+        </>
+      )}
+
+      {isEteraf && picked && (
+        <>
+          {c.result && <div className="result-line">{c.result}</div>}
+          <div className="muted">بانتظار <b>{c.pickedName}</b> يفتح الرسالة ويسكّرها… بعدها ينتقل الدور.</div>
+        </>
+      )}
+
+      {!c.needsPick && (
+        <button className="btn" onClick={() => emit("op:done")}>خلّصت دوري ✓</button>
+      )}
+    </>
+  );
+}
+
+// نقطة تفتيش — a private confession reaches the chosen player; they open then close it
+function IncomingMessage({ v }: { v: View }) {
+  const m = v.incomingMessage!;
+  const t = v.turn!;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="op-title">نقطة تفتيش</div>
+      {!open ? (
+        <>
+          <div className="msg-closed">📩 وصلتك رسالة سرّية من <b>{m.from}</b></div>
+          <div className="muted">الطاولة تعرف إنك انت اللي يفتّش <b>{m.from}</b>، بس ما يدرون وش فيها.</div>
+          <button className="btn" onClick={() => setOpen(true)}>افتح الرسالة ←</button>
+        </>
+      ) : (
+        <>
+          <div className="result-line"><b>{m.from}</b> فريقه الحقيقي: <b>{TEAM[m.team]}</b></div>
+          <div className="muted">احفظها في بالك. سكّر الرسالة عشان ينتقل الدور.</div>
+          <button className="btn" onClick={() => emit("op:ack")}>سكّرت الرسالة ←</button>
+        </>
+      )}
+      <div className="muted">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b></div>
+    </>
+  );
+}
+
+// صدفة حِرجة — you + the holder share the same screen and see the same result
+function SharedScreen({ v }: { v: View }) {
+  const s = v.sharedResult!;
+  return (
+    <>
+      <div className="op-title">صدفة حِرجة</div>
+      <div className="shared-banner">👁️ انت و <b>{s.with}</b> تشوفون نفس الشاشة</div>
+      <div className="result-line">{s.text}</div>
+      <div className="muted">{s.with} بيكمّل وينتقل الدور…</div>
     </>
   );
 }
@@ -245,8 +386,49 @@ function Voting({ v }: { v: View }) {
   );
 }
 
+// the reveal suspense after the last vote — stamp + spinning coin → the jailed player's true team
+function CoinFlip({ team, spinning }: { team: string; spinning: boolean }) {
+  const landed = team === "agents" ? "rotateY(900deg)" : "rotateY(720deg)"; // front=loyalists, back=agents
+  return (
+    <div className={`coin3d ${spinning ? "spin" : "landed"}`}>
+      <div className="coin3d-inner" style={spinning ? undefined : { transform: landed }}>
+        <img className="coin-face front" src="/logo-loyalists.png" alt="" />
+        <img className="coin-face back" src="/logo-agents.png" alt="" />
+      </div>
+    </div>
+  );
+}
+
+function FlipStage({ v, jailed, onDone }: { v: View; jailed: { name: string; team: string }; onDone: () => void }) {
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setRevealed(true), 1900); return () => clearTimeout(id); }, []);
+  return (
+    <div className="screen">
+      <Header v={v} />
+      <div className="card stack center">
+        <div className="stamp">تم القبض</div>
+        <div className="huge">{jailed.name}</div>
+        <CoinFlip team={jailed.team} spinning={!revealed} />
+        {revealed ? (
+          <>
+            <div className={`team-title ${jailed.team}`}>طلع من {TEAM[jailed.team]}!</div>
+            <button className="btn" onClick={onDone}>النتيجة الكاملة ←</button>
+          </>
+        ) : (
+          <div className="muted">نكشف هويته الحقيقية…</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Results({ v }: { v: View }) {
   const r = v.result!;
+  const jailedRow = r.jailedName ? r.rows.find((x) => x.name === r.jailedName) ?? null : null;
+  const [stage, setStage] = useState<"flip" | "full">(jailedRow ? "flip" : "full");
+  if (stage === "flip" && jailedRow) {
+    return <FlipStage v={v} jailed={jailedRow} onDone={() => setStage("full")} />;
+  }
   const winners = r.rows.filter((x) => x.won);
   const losers = r.rows.filter((x) => !x.won);
   return (

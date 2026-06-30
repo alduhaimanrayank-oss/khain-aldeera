@@ -15,13 +15,18 @@ function mkClient(idx: number) {
   const s: Socket = io(URL, { transports: ["websocket"] });
   let acted = ""; // phase we last acted on
   let votedSeat = -1;
+  let ackedTurn = -1;
   s.on("view", (v: View) => {
     const seat = v.you.seat;
     if (v.phase === "assignments" && acted !== "assignments") { acted = "assignments"; s.emit("assign:ready"); }
     if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
-    if (v.phase === "operations" && v.turn?.mine) {
-      if (v.myCard?.needsPick && !v.myCard.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
-      s.emit("op:done");
+    if (v.phase === "operations") {
+      if (v.turn?.mine) {
+        const c = v.myCard;
+        if (c?.needsPick && !c.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
+        if (c?.type === "eteraf") { /* wait for target ack */ } else s.emit("op:done");
+      }
+      if (v.incomingMessage && ackedTurn !== v.turn?.index) { ackedTurn = v.turn!.index; s.emit("op:ack"); }
     }
     if (v.phase === "discussion" && v.you.isHost && acted !== "discussion") { acted = "discussion"; setTimeout(() => s.emit("host:startVoting"), 100); }
     if (v.phase === "voting" && votedSeat < 0) { votedSeat = (seat + 1) % N; s.emit("vote:cast", { targetSeat: votedSeat }); }

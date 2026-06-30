@@ -41,15 +41,17 @@ export interface View {
   agentBounds?: { min: number; max: number };
   canStart?: boolean;
 
-  // assignments (private, simultaneous): your team + agent teammates
+  // assignments (private, per-player pace): your ORIGINAL team + agent teammates
   myTeam?: Team;
-  teammates?: string[]; // agent teammates (names) — agents only
-  readyCount?: number; // how many have continued past their assignment
+  teammates?: string[];
+  readyCount?: number;
+  readySeats?: number[]; // seats that have continued (for the waiting screen)
 
-  // operations (one player at a time)
-  turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string };
+  // operations (one player at a time, randomized order)
+  turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string; publicDesc: string; targetName?: string };
   myCard?: CardView; // present only on YOUR turn
-  revealedToYou?: string[]; // notes others' operations revealed to you (صدفة/تفتيش)
+  incomingMessage?: { from: string; team: Team }; // نقطة تفتيش: a private message to you (open → close)
+  sharedResult?: { with: string; text: string }; // صدفة حِرجة: you + the holder see the same result
 
   // discussion (public board)
   board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string }[];
@@ -73,6 +75,7 @@ export interface C2S {
   "host:startOperations": () => void; // host advances from the ops-intro screen
   "op:pick": (p: { targetSeat: number }) => void; // on my operation turn
   "op:done": () => void; // end my operation turn
+  "op:ack": () => void; // نقطة تفتيش: chosen player closed the private message
   "host:startVoting": () => void;
   "vote:cast": (p: { targetSeat: number }) => void;
   "host:playAgain": () => void;

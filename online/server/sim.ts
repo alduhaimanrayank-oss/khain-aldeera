@@ -18,6 +18,7 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
       const s = io(URL, { transports: ["websocket"] });
       let acted = "";
       let voted = -1;
+      let ackedTurn = -1;
       s.on("view", (v: View) => {
         const seat = v.you.seat;
         if (v.phase === "assignments") {
@@ -26,9 +27,14 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
           if (acted !== "assignments" + v.code + restarted) { acted = "assignments" + v.code + restarted; s.emit("assign:ready"); }
         }
         if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
-        if (v.phase === "operations" && v.turn?.mine) {
-          if (v.myCard?.needsPick && !v.myCard.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
-          s.emit("op:done");
+        if (v.phase === "operations") {
+          if (v.turn?.mine) {
+            const c = v.myCard;
+            if (c?.needsPick && !c.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
+            if (c?.type === "eteraf") return; // picked → wait for the chosen player to close the message
+            s.emit("op:done");
+          }
+          if (v.incomingMessage && ackedTurn !== v.turn?.index) { ackedTurn = v.turn!.index; s.emit("op:ack"); } // close the confession
         }
         if (v.phase === "discussion" && v.you.isHost && acted !== "disc") { acted = "disc"; setTimeout(() => s.emit("host:startVoting"), 60); }
         if (v.phase === "voting" && voted < 0) { voted = seat === 0 ? 1 : 0; s.emit("vote:cast", { targetSeat: voted }); } // pile on seat 0

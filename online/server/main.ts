@@ -69,6 +69,7 @@ io.on("connection", (socket) => {
   socket.on("host:startOperations", act((r, id) => r.startOperations(id)));
   socket.on("op:pick", ({ targetSeat }) => { const r = roomOf(socket); if (r) { r.opPick(socket.data.playerId, targetSeat); broadcast(r); } });
   socket.on("op:done", act((r, id) => r.opDone(id)));
+  socket.on("op:ack", act((r, id) => r.opAckBy(id)));
   socket.on("host:startVoting", act((r, id) => r.startVoting(id)));
   socket.on("vote:cast", ({ targetSeat }) => { const r = roomOf(socket); if (r) { r.castVote(socket.data.playerId, targetSeat); broadcast(r); } });
   socket.on("host:playAgain", act((r, id) => r.playAgain(id)));
