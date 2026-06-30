@@ -66,6 +66,7 @@ io.on("connection", (socket) => {
   socket.on("host:setAgents", ({ count }) => { const r = roomOf(socket); if (r) { r.setAgents(socket.data.playerId, count); broadcast(r); } });
   socket.on("host:start", act((r, id) => r.start(id)));
   socket.on("assign:ready", act((r, id) => r.assignReadyFor(id)));
+  socket.on("host:startOperations", act((r, id) => r.startOperations(id)));
   socket.on("op:pick", ({ targetSeat }) => { const r = roomOf(socket); if (r) { r.opPick(socket.data.playerId, targetSeat); broadcast(r); } });
   socket.on("op:done", act((r, id) => r.opDone(id)));
   socket.on("host:startVoting", act((r, id) => r.startVoting(id)));
@@ -85,11 +86,6 @@ const dist = path.join(__dirname, "..", "dist");
 app.use(express.static(dist));
 app.get("/healthz", (_req, res) => res.send("ok"));
 app.get(/^\/(?!socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
-
-// assignments countdown: force-advance any room whose timer expired (AFK-safe)
-setInterval(() => {
-  for (const room of rooms.values()) if (room.tickAssign()) broadcast(room);
-}, 1000);
 
 const PORT = Number(process.env.PORT) || 3001;
 httpServer.listen(PORT, () => console.log(`خائن الديرة online ← http://localhost:${PORT}`));

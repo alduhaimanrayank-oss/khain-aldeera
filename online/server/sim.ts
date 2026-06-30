@@ -25,6 +25,7 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
           if (opts.restartOnce && !restarted && !v.you.isHost && seat === 1) { restarted = true; s.emit("room:restart"); return; }
           if (acted !== "assignments" + v.code + restarted) { acted = "assignments" + v.code + restarted; s.emit("assign:ready"); }
         }
+        if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
         if (v.phase === "operations" && v.turn?.mine) {
           if (v.myCard?.needsPick && !v.myCard.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
           s.emit("op:done");

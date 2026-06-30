@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
 import type { View } from "../shared/protocol";
 
@@ -12,6 +12,7 @@ export function App() {
   switch (view.phase) {
     case "lobby": return <Lobby v={view} />;
     case "assignments": return <Assignments v={view} />;
+    case "opsIntro": return <OpsIntro v={view} />;
     case "operations": return <Operations v={view} />;
     case "discussion": return <Discussion v={view} />;
     case "voting": return <Voting v={view} />;
@@ -61,22 +62,6 @@ function Header({ v }: { v: View }) {
   );
 }
 
-function Countdown({ endsAt }: { endsAt: number }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
-  const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const R = 26, C = 2 * Math.PI * R;
-  const off = C * (1 - left / 60);
-  return (
-    <div className="countdown" title="باقي وقت قراءة الدور">
-      <svg width="64" height="64" viewBox="0 0 64 64">
-        <circle cx="32" cy="32" r={R} stroke="#5c4630" strokeWidth="5" fill="none" />
-        <circle cx="32" cy="32" r={R} stroke={left <= 10 ? "#e79b8d" : "#d9b88a"} strokeWidth="5" fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} transform="rotate(-90 32 32)" />
-        <text x="32" y="39" textAnchor="middle" fill="#f3e9d8" fontSize="20" fontFamily="Rakkas, serif">{left}</text>
-      </svg>
-    </div>
-  );
-}
 
 function Landing() {
   const [name, setName] = useState("");
@@ -131,21 +116,42 @@ function Lobby({ v }: { v: View }) {
 }
 
 function Assignments({ v }: { v: View }) {
+  const mates = v.teammates ?? [];
+  const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
     <div className="screen">
       <Header v={v} />
-      {v.assignEndsAt && <div className="side-timer"><Countdown endsAt={v.assignEndsAt} /><div className="muted">اقرأ دورك</div></div>}
       <div className="card stack center">
         <div className="muted">فريقك (سرّي — لك انت بس)</div>
         <img className="team-coin" src={coin(v.myTeam!)} width={130} height={130} alt="" />
         <div className={`team-title ${v.myTeam}`}>{TEAM[v.myTeam!]}</div>
         <div className="note">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل. خلّك حذر — لا تنفضح." : "تربح إذا انسجن بريء. موّه على الجماعة."}</div>
         {v.teammates && (
-          <div className="result-line">العملاء معك: <b>{v.teammates.length ? v.teammates.join("، ") : "— (انت لحالك)"}</b></div>
+          <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
         )}
-        <div className="muted">بعد ما تجهزون، تبدأ العمليات بالدور.</div>
-        <button className="btn" onClick={() => emit("assign:ready")}>قرأت دوري ✓</button>
-        <div className="muted">جاهزين: {v.readyCount}/{v.players.length}</div>
+        <div className="muted">اقرأ فريقك زين. بعد ما يكمّل الكل، بنشرح لكم مرحلة العمليات.</div>
+        <button className="btn" onClick={() => emit("assign:ready")}>متابعة ←</button>
+        <div className="muted">كمّلوا: {v.readyCount}/{v.players.length}</div>
+      </div>
+    </div>
+  );
+}
+
+function OpsIntro({ v }: { v: View }) {
+  return (
+    <div className="screen">
+      <Header v={v} />
+      <div className="card stack center">
+        <div className="op-title">مرحلة العمليات</div>
+        <div className="note">
+          الحين كل لاعب <b>بدوره</b> ينفّذ عمليته بسرّية، والباقي يشوفون <b>مين دوره ووش نوع عمليته</b> بس —
+          مو محتواها. لما يخلّص الكل، نفتح <b>المجلس</b> ثم <b>التصويت</b>.
+        </div>
+        {v.you.isHost ? (
+          <button className="btn" onClick={() => emit("host:startOperations")}>ابدأ العمليات ←</button>
+        ) : (
+          <div className="muted">المضيف بيبدأ العمليات…</div>
+        )}
       </div>
     </div>
   );

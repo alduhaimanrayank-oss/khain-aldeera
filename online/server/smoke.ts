@@ -18,6 +18,7 @@ function mkClient(idx: number) {
   s.on("view", (v: View) => {
     const seat = v.you.seat;
     if (v.phase === "assignments" && acted !== "assignments") { acted = "assignments"; s.emit("assign:ready"); }
+    if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
     if (v.phase === "operations" && v.turn?.mine) {
       if (v.myCard?.needsPick && !v.myCard.pickedName) { s.emit("op:pick", { targetSeat: (seat + 1) % N }); return; }
       s.emit("op:done");

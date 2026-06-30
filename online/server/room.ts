@@ -13,7 +13,6 @@ interface Seat {
   connected: boolean;
 }
 
-const ASSIGN_SECONDS = 60;
 const PLAYERS = 5; // online game is fixed to exactly 5 players (2 عملاء · 3 جماعة)
 const ADJ = ["نمر", "صقر", "بدر", "ليث", "ريم", "غيم", "رعد", "سيف", "ورد", "نخل"];
 function makeCode(taken: Set<string>): string {
@@ -33,8 +32,7 @@ export class Room {
   agentCount?: number; // host override; undefined = default round(n/3)
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
-  assignReady = new Set<number>(); // assignments read (simultaneous)
-  assignEndsAt: number | null = null; // epoch ms — assignments countdown
+  assignReady = new Set<number>(); // assignments continued (simultaneous)
   turn = 0; // operations: whose turn (seat); one player at a time
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
@@ -85,7 +83,7 @@ export class Room {
   canStart() { return this.seats.length === PLAYERS; }
 
   private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; }
-  private beginAssignments() { this.fresh(); this.phase = "assignments"; this.assignEndsAt = Date.now() + ASSIGN_SECONDS * 1000; }
+  private beginAssignments() { this.fresh(); this.phase = "assignments"; }
 
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
@@ -103,17 +101,18 @@ export class Room {
     return true;
   }
 
-  // simultaneous: everyone reads their assignment, then operations begin
-  private toOperations() { this.phase = "operations"; this.turn = 0; this.assignEndsAt = null; }
+  // simultaneous: everyone continues past their assignment → ops-intro screen
   assignReadyFor(by: string) {
     if (this.phase !== "assignments") return;
     const seat = this.seatOf(by);
     if (seat < 0) return;
     this.assignReady.add(seat);
-    if (this.assignReady.size >= this.seats.length) this.toOperations();
+    if (this.assignReady.size >= this.seats.length) this.phase = "opsIntro";
   }
-  // server-side timeout when the countdown expires (AFK-safe)
-  tickAssign() { if (this.phase === "assignments" && this.assignEndsAt && Date.now() >= this.assignEndsAt) { this.toOperations(); return true; } return false; }
+  // host advances from the ops-intro explanation into the turn-based operations
+  startOperations(by: string) {
+    if (this.isHost(by) && this.phase === "opsIntro") { this.phase = "operations"; this.turn = 0; }
+  }
 
   // operations: ONE player at a time (turn order)
   opPick(by: string, targetSeat: number) {
@@ -184,15 +183,14 @@ export class Room {
 
     if (this.phase === "assignments" && this.game && seat >= 0) {
       const me = this.player(seat);
-      base.myTeam = me.team;
-      if (me.team === "agents") {
+      base.myTeam = me.originalTeam; // show ORIGINAL team; a خائن discovers the flip during operations
+      if (me.originalTeam === "agents") {
         base.teammates = this.game.players
           .map((p, i) => ({ p, i }))
           .filter(({ p, i }) => i !== seat && p.originalTeam === "agents")
           .map(({ i }) => this.nameAt(i));
       }
       base.readyCount = this.assignReady.size;
-      base.assignEndsAt = this.assignEndsAt ?? undefined;
       return base;
     }
 

@@ -2,7 +2,7 @@
 // except the receiving player's OWN private info (and full reveal at results).
 import type { Team, CardType, PublicCardKind } from "../../src/types";
 
-export type RoomPhase = "lobby" | "assignments" | "operations" | "discussion" | "voting" | "results";
+export type RoomPhase = "lobby" | "assignments" | "opsIntro" | "operations" | "discussion" | "voting" | "results";
 
 export interface PublicPlayer {
   seat: number;
@@ -44,8 +44,7 @@ export interface View {
   // assignments (private, simultaneous): your team + agent teammates
   myTeam?: Team;
   teammates?: string[]; // agent teammates (names) — agents only
-  readyCount?: number; // how many have read their assignment
-  assignEndsAt?: number; // epoch ms — countdown deadline
+  readyCount?: number; // how many have continued past their assignment
 
   // operations (one player at a time)
   turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string };
@@ -70,7 +69,8 @@ export interface C2S {
   "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
   "host:setAgents": (p: { count: number }) => void;
   "host:start": () => void;
-  "assign:ready": () => void; // finished reading my assignment (simultaneous)
+  "assign:ready": () => void; // continued past my assignment (simultaneous)
+  "host:startOperations": () => void; // host advances from the ops-intro screen
   "op:pick": (p: { targetSeat: number }) => void; // on my operation turn
   "op:done": () => void; // end my operation turn
   "host:startVoting": () => void;
