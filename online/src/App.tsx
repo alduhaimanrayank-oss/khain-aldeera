@@ -118,7 +118,7 @@ function Lobby({ v }: { v: View }) {
             </div>
           ))}
         </div>
-        <div className="setup-fixed">اللعبة لـ <b>٥ لاعبين</b> · <span className="agent">٢ عملاء</span> · <span className="loyal">٣ جماعة</span></div>
+        <div className="setup-fixed">اللعبة لـ <b>٥ لاعبين</b> · <span className="loyal">٣ جماعة</span> · <span className="agent">٢ عملاء</span></div>
         {host ? (
           <button className="btn" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? "ابدأ اللعبة" : `محتاجين ٥ لاعبين بالضبط — ${v.players.length}/5`}</button>
         ) : (
