@@ -118,17 +118,11 @@ function Lobby({ v }: { v: View }) {
             </div>
           ))}
         </div>
+        <div className="setup-fixed">اللعبة لـ <b>٥ لاعبين</b> · <span className="agent">٢ عملاء</span> · <span className="loyal">٣ جماعة</span></div>
         {host ? (
-          <>
-            <div className="stepper">
-              <button className="step" disabled={(v.agentCount ?? 0) <= (v.agentBounds?.min ?? 1)} onClick={() => emit("host:setAgents", { count: (v.agentCount ?? 2) - 1 })}>−</button>
-              <div className="step-val"><span className="agent">العملاء {v.agentCount}</span> · <span className="loyal">الجماعة {v.players.length - (v.agentCount ?? 0)}</span></div>
-              <button className="step" disabled={(v.agentCount ?? 0) >= (v.agentBounds?.max ?? 9)} onClick={() => emit("host:setAgents", { count: (v.agentCount ?? 2) + 1 })}>+</button>
-            </div>
-            <button className="btn" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? "ابدأ اللعبة" : `محتاجين ${v.minPlayers} لاعبين على الأقل`}</button>
-          </>
+          <button className="btn" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? "ابدأ اللعبة" : `محتاجين ٥ لاعبين بالضبط — ${v.players.length}/5`}</button>
         ) : (
-          <div className="center muted">في انتظار المضيف يبدأ…</div>
+          <div className="center muted">{v.canStart ? "في انتظار المضيف يبدأ…" : `بانتظار اكتمال ٥ لاعبين — ${v.players.length}/5`}</div>
         )}
         <button className="btn link" onClick={leave}>خروج</button>
       </div>

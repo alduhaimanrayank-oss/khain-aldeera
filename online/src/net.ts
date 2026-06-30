@@ -16,16 +16,16 @@ const fire = () => subs.forEach((f) => f());
 socket.on("view", (v: View) => { lastView = v; fire(); });
 socket.on("connect", () => {
   connected = true;
-  const saved = JSON.parse(localStorage.getItem("khain") || "null");
+  const saved = JSON.parse(sessionStorage.getItem("khain") || "null");
   if (saved?.code && saved?.playerId) {
-    socket.emit("room:reconnect", saved, (r: { ok: boolean }) => { if (!r.ok) { localStorage.removeItem("khain"); lastView = null; fire(); } });
+    socket.emit("room:reconnect", saved, (r: { ok: boolean }) => { if (!r.ok) { sessionStorage.removeItem("khain"); lastView = null; fire(); } });
   }
   fire();
 });
 socket.on("disconnect", () => { connected = false; fire(); });
 
-function save(code: string, playerId: string) { localStorage.setItem("khain", JSON.stringify({ code, playerId })); }
-export function leave() { localStorage.removeItem("khain"); lastView = null; fire(); }
+function save(code: string, playerId: string) { sessionStorage.setItem("khain", JSON.stringify({ code, playerId })); }
+export function leave() { sessionStorage.removeItem("khain"); lastView = null; fire(); }
 
 export function useView() {
   const [, setN] = useState(0);

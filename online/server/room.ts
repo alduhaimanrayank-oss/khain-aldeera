@@ -14,6 +14,7 @@ interface Seat {
 }
 
 const ASSIGN_SECONDS = 60;
+const PLAYERS = 5; // online game is fixed to exactly 5 players (2 عملاء · 3 جماعة)
 const ADJ = ["نمر", "صقر", "بدر", "ليث", "ريم", "غيم", "رعد", "سيف", "ورد", "نخل"];
 function makeCode(taken: Set<string>): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -52,7 +53,7 @@ export class Room {
 
   addPlayer(name: string): { ok: boolean; id?: string; error?: string } {
     if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — استنى الجولة الجاية" };
-    if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة" };
+    if (this.seats.length >= PLAYERS) return { ok: false, error: "الغرفة ممتلئة — اللعبة لـ ٥ لاعبين بس" };
     const id = randomUUID();
     this.seats.push({ id, name: name.trim().slice(0, 16) || "اللاعب", socketId: null, connected: true });
     return { ok: true, id };
@@ -68,10 +69,10 @@ export class Room {
     const s = this.seats.find((x) => x.socketId === socketId);
     if (!s) return;
     s.connected = false; s.socketId = null;
-    // in the lobby a disconnect frees the slot (and may pass host)
-    if (this.phase === "lobby") {
-      this.seats = this.seats.filter((x) => x.id !== s.id);
-      if (s.id === this.hostId && this.seats.length) this.hostId = this.seats[0].id;
+    // keep the seat so a refresh/blip can reconnect by playerId; just hand off host if needed
+    if (s.id === this.hostId) {
+      const next = this.seats.find((x) => x.connected);
+      if (next) this.hostId = next.id;
     }
   }
 
@@ -81,7 +82,7 @@ export class Room {
     this.agentCount = Math.min(Math.max(Math.round(count), b.min), b.max);
   }
 
-  canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
+  canStart() { return this.seats.length === PLAYERS; }
 
   private fresh() { this.picks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; this.assignEndsAt = Date.now() + ASSIGN_SECONDS * 1000; }
@@ -169,16 +170,14 @@ export class Room {
     const base: View = {
       phase: this.phase,
       code: this.code,
-      minPlayers: MIN_PLAYERS,
-      maxPlayers: MAX_PLAYERS,
+      minPlayers: PLAYERS,
+      maxPlayers: PLAYERS,
       you: { seat, name: this.seats[seat]?.name ?? "", isHost: this.isHost(id) },
       players: this.seats.map((s, i) => ({ seat: i, name: s.name, connected: s.connected, isHost: s.id === this.hostId })),
     };
 
     if (this.phase === "lobby") {
-      const b = agentCountBounds(Math.max(this.seats.length, MIN_PLAYERS));
-      base.agentBounds = b;
-      base.agentCount = Math.min(Math.max(this.agentCount ?? agentCountFor(Math.max(this.seats.length, MIN_PLAYERS)), b.min), b.max);
+      base.agentCount = agentCountFor(PLAYERS); // fixed: 2 عملاء · 3 جماعة (no agentBounds → client hides the stepper)
       base.canStart = this.canStart();
       return base;
     }

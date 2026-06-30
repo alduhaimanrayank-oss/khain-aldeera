@@ -17,8 +17,8 @@ function broadcast(room: Room) {
   for (const s of room.seats) {
     if (s.socketId) io.to(s.socketId).emit("view", room.viewFor(s.id));
   }
-  // tidy up empty rooms
-  if (room.seats.length === 0) rooms.delete(room.code);
+  // tidy up abandoned rooms (no one connected)
+  if (room.seats.length === 0 || room.seats.every((s) => !s.connected)) rooms.delete(room.code);
 }
 function roomOf(socket: { data: { code?: string } }) {
   return socket.data.code ? rooms.get(socket.data.code) : undefined;

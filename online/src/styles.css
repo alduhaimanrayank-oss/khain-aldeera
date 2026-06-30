@@ -71,8 +71,9 @@ body {
   color: #2a1d12; font-size: 24px; font-weight: 800; cursor: pointer; }
 .step:disabled { opacity: .35; }
 .step-val { font-weight: 700; min-width: 180px; text-align: center; }
-.step-val .agent, .team-title.agent, .team-title.agents { color: #e79b8d; }
-.step-val .loyal, .team-title.loyal, .team-title.loyalists { color: #b6cf86; }
+.step-val .agent, .team-title.agent, .team-title.agents, .setup-fixed .agent { color: #e79b8d; }
+.step-val .loyal, .team-title.loyal, .team-title.loyalists, .setup-fixed .loyal { color: #b6cf86; }
+.setup-fixed { text-align: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-weight: 700; }
 
 .team-coin { display: block; border-radius: 50%; filter: drop-shadow(0 4px 9px #000000aa); }
 .team-coin.sm { flex: 0 0 auto; }
