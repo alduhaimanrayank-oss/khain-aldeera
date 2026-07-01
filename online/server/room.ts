@@ -86,8 +86,9 @@ export class Room {
   currentSeat() { return this.order[this.turn]; } // active operator (operations phase)
 
   /** خائن flip timing: the منقلب flips the moment they open their برقية (their own
-   *  turn). Team-revealing ops (خبر/صدفة) read a player's team AS OF the current
-   *  turn — before the flip they still count as their original team. */
+   *  turn). صدفة حِرجة is a LIVE comparison, so it reads a player's team AS OF the
+   *  current turn — before the flip they still count as their original team.
+   *  (خبر deliberately does NOT use this: الخبر يعطي الفريق النهائي دايمًا.) */
   private teamAsRead(seat: number): Team {
     const p = this.player(seat);
     if (p.card.type !== "munqalib") return p.team;
@@ -95,11 +96,29 @@ export class Room {
     return flipPos >= 0 && this.turn >= flipPos ? p.team : p.originalTeam;
   }
 
+  /** Has this player's منقلب flip already happened on-screen? (strictly after
+   *  their operations turn, or once operations are over) — drives the peek. */
+  private flipTakenFor(seat: number): boolean {
+    if (this.player(seat).card.type !== "munqalib") return false;
+    if (this.phase === "operations") {
+      const pos = this.order.indexOf(seat);
+      return pos >= 0 && this.turn > pos;
+    }
+    return this.phase === "discussion" || this.phase === "voting" || this.phase === "results";
+  }
+
   addPlayer(name: string): { ok: boolean; id?: string; error?: string } {
-    if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — استنى الجولة الجاية" };
+    const norm = name.trim().slice(0, 16) || "اللاعب";
+    // rejoin: a crashed/closed tab reclaims its seat by joining with the SAME name
+    // (sessionStorage identity dies with the tab, so this is the recovery path)
+    const lost = this.seats.find((s) => !s.connected && s.name === norm);
+    if (lost) { lost.connected = true; return { ok: true, id: lost.id }; }
+    if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — إذا طاح اتصالك، ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
     if (this.seats.length >= PLAYERS) return { ok: false, error: "الغرفة ممتلئة — اللعبة لـ ٥ لاعبين بس" };
+    // names must be unique: they're the rejoin key (and ambiguity kills deduction talk)
+    if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ — اختر اسم ثاني" };
     const id = randomUUID();
-    this.seats.push({ id, name: name.trim().slice(0, 16) || "اللاعب", socketId: null, connected: true });
+    this.seats.push({ id, name: norm, socketId: null, connected: true });
     return { ok: true, id };
   }
 
@@ -262,12 +281,16 @@ export class Room {
       return base;
     }
 
-    // your OWN original team rides along in every in-game phase (private to you) so the
-    // menu's «اعرض فريقي» peek can always show it. A خائن still discovers the flip in-play.
+    // your OWN team rides along in every in-game phase (private to you) so the menu's
+    // «اعرض فريقي» peek can always show it. Shows the ORIGINAL team until a منقلب's
+    // flip happens on-screen — after that the peek tells the truth: new team, flipped
+    // flag, and NO teammates (he doesn't know who his new comrades are).
     if (this.game && seat >= 0) {
       const me = this.player(seat);
-      base.myTeam = me.originalTeam;
-      if (me.originalTeam === "agents") {
+      const flipDone = this.flipTakenFor(seat);
+      base.myTeam = flipDone ? me.team : me.originalTeam;
+      if (flipDone) base.flipped = true;
+      if (!flipDone && me.originalTeam === "agents") {
         base.teammates = this.game.players
           .map((p, i) => ({ p, i }))
           .filter(({ p, i }) => i !== seat && p.originalTeam === "agents")
@@ -308,11 +331,12 @@ export class Room {
       base.board = this.game.players.map((p, i) => {
         const k = publicKind(p.card.type);
         const picked = this.picks.get(i);
-        return {
-          seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k],
-          // نقطة تفتيش is public knowledge: everyone saw who confessed to whom
-          detail: p.card.type === "eteraf" && picked != null ? `بلّغ ${this.nameAt(picked)}` : undefined,
-        };
+        // picks are public knowledge: everyone saw who confessed to whom / who shared a صدفة
+        const detail = picked == null ? undefined
+          : p.card.type === "eteraf" ? `بلّغ ${this.nameAt(picked)}`
+          : p.card.type === "sudfa" ? `صدفة مع ${this.nameAt(picked)}`
+          : undefined;
+        return { seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k], detail };
       });
       return base;
     }
@@ -352,9 +376,9 @@ export class Room {
     const pickedName = picked != null ? this.nameAt(picked) : undefined;
     switch (p.card.type) {
       case "khabar": {
-        // time-aware: about a منقلب whose turn hasn't come yet → their ORIGINAL team
-        const aboutSeat = this.game!.players.findIndex((x) => x.id === (c.aboutPlayerId as string));
-        const aboutTeam = this.teamAsRead(aboutSeat);
+        // ALWAYS the effective (post-flip) team — «الخبر ما يكذب» even across a منقلب,
+        // regardless of turn order. (صدفة stays time-aware; it's a live comparison.)
+        const aboutTeam = c.aboutTeam as Team;
         return { type: p.card.type, title, body: `جاك علم من مصدر موثوق — ${nm(c.aboutPlayerId as string)} من ${TEAM_LABEL[aboutTeam]}.`, teamLogo: aboutTeam };
       }
       case "shakhsana": return { type: p.card.type, title, body: `هدفك الوحيد: ورّط ${nm(c.targetId as string)} بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.`, advice: `قل إنه جاك خبر إن ${nm(c.targetId as string)} من العملاء.` };

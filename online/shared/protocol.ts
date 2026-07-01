@@ -44,10 +44,13 @@ export interface View {
   agentBounds?: { min: number; max: number };
   canStart?: boolean;
 
-  // private, present in EVERY in-game phase: your ORIGINAL team + agent teammates
-  // (assignments screen + the «اعرض فريقي» peek in the menu)
+  // private, present in EVERY in-game phase: your team + agent teammates
+  // (assignments screen + the «اعرض فريقي» peek in the menu).
+  // For a منقلب whose flip has taken effect, myTeam becomes the NEW team,
+  // flipped=true, and teammates is omitted (he doesn't know his new comrades).
   myTeam?: Team;
   teammates?: string[];
+  flipped?: boolean;
   readyCount?: number;
   readySeats?: number[]; // seats that have continued (for the waiting screen)
 

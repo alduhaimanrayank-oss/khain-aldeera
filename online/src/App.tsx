@@ -80,7 +80,8 @@ function Header({ v }: { v: View }) {
   );
 }
 
-// private overlay: re-view your assigned team mid-game, then close it again
+// private overlay: re-view your team mid-game, then close it again.
+// A منقلب whose flip happened sees his NEW team + a reminder he flipped blind.
 function TeamPeek({ v, onClose }: { v: View; onClose: () => void }) {
   const mates = v.teammates ?? [];
   const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
@@ -90,6 +91,9 @@ function TeamPeek({ v, onClose }: { v: View; onClose: () => void }) {
         <div className="share-note">لك انت بس — سكّرها قبل لا أحد يشوف</div>
         <img className="team-coin team-logo" src={coin(v.myTeam!)} width={120} height={120} alt="" />
         <div className={`team-title ${v.myTeam}`}>{TEAM[v.myTeam!]}</div>
+        {v.flipped && (
+          <div className="result-line alt">انقلبت — جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
+        )}
         {v.teammates && (
           <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
         )}
@@ -267,6 +271,9 @@ function Bystander({ v }: { v: View }) {
       <div className="anim-pop d1"><OpHover label={t.publicLabel} desc={t.publicDesc} /></div>
       {t.publicKind === "eteraf" && t.targetName && (
         <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> بفريقه الحقيقي الحين — بس هم الاثنين يدرون وش انقال</div>
+      )}
+      {t.publicKind === "sudfa" && t.targetName && (
+        <div className="note anim-rise">اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b> — يشوفون النتيجة مع بعض، وانتم لا</div>
       )}
     </>
   );
