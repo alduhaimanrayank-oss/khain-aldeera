@@ -19,15 +19,17 @@ export function agentCountFor(n: number): number {
 
 /**
  * Subtype shares WITHIN a برقية (telegram). Each telegram is drawn
- * independently with these weights:
- *   خبر 35% · شخصنة 21.5% · حبيب 21.5% · المنقلب 12% · انتحاري 10%
+ * independently with these weights (reroll of capped duplicates slightly
+ * favours خبر, so the weights are tuned against a 200k-deal simulation).
+ * Per-PLAYER odds at 5 players:
+ *   خبر ~21% · شخصنة 5% · غرام 5% · المنقلب 2% · انتحاري 2%
  */
 const TELEGRAM_WEIGHTS: [TelegramCardType, number][] = [
-  ["khabar", 35],
-  ["shakhsana", 21.5],
-  ["habib", 21.5],
-  ["munqalib", 12],
-  ["intihari", 10],
+  ["khabar", 58.5],
+  ["shakhsana", 15],
+  ["habib", 15],
+  ["munqalib", 5.7],
+  ["intihari", 5.8],
 ];
 
 /**
