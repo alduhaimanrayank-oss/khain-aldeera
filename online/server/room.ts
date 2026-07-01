@@ -231,15 +231,20 @@ export class Room {
       return base;
     }
 
-    if (this.phase === "assignments" && this.game && seat >= 0) {
+    // your OWN original team rides along in every in-game phase (private to you) so the
+    // menu's «اعرض فريقي» peek can always show it. A خائن still discovers the flip in-play.
+    if (this.game && seat >= 0) {
       const me = this.player(seat);
-      base.myTeam = me.originalTeam; // show ORIGINAL team; a خائن discovers the flip during operations
+      base.myTeam = me.originalTeam;
       if (me.originalTeam === "agents") {
         base.teammates = this.game.players
           .map((p, i) => ({ p, i }))
           .filter(({ p, i }) => i !== seat && p.originalTeam === "agents")
           .map(({ i }) => this.nameAt(i));
       }
+    }
+
+    if (this.phase === "assignments" && this.game && seat >= 0) {
       base.readyCount = this.assignReady.size;
       base.readySeats = [...this.assignReady];
       return base;

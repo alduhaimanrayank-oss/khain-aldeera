@@ -42,7 +42,8 @@ export interface View {
   agentBounds?: { min: number; max: number };
   canStart?: boolean;
 
-  // assignments (private, per-player pace): your ORIGINAL team + agent teammates
+  // private, present in EVERY in-game phase: your ORIGINAL team + agent teammates
+  // (assignments screen + the «اعرض فريقي» peek in the menu)
   myTeam?: Team;
   teammates?: string[];
   readyCount?: number;
