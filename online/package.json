@@ -8,7 +8,8 @@
     "build": "vite build",
     "start": "tsx server/main.ts",
     "smoke": "tsx server/smoke.ts",
-    "walkthrough": "tsx server/walkthrough.ts"
+    "walkthrough": "tsx server/walkthrough.ts",
+    "tunnel": "\"C:\\Program Files (x86)\\cloudflared\\cloudflared.exe\" tunnel --url http://localhost:3001"
   },
   "dependencies": {
     "express": "^4.21.2",

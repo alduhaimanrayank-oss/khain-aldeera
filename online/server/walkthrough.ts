@@ -3,7 +3,7 @@
 import { io, Socket } from "socket.io-client";
 import type { View } from "../shared/protocol";
 
-const URL = "http://localhost:3001";
+const URL = process.env.GAME_URL || "http://localhost:3001"; // GAME_URL=https://… to test a remote/tunneled server
 const NAMES = ["راشد", "سعد", "نورة", "فهد", "ريم"];
 const views: (View | null)[] = [null, null, null, null, null];
 const sockets: Socket[] = [];
