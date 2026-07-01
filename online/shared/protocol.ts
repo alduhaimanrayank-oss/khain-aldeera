@@ -20,12 +20,14 @@ export interface CardView {
   pickedName?: string;
   result?: string; // private result after picking (or being targeted)
   acked?: boolean; // صدفة: this player already confirmed the shared screen
+  teamLogo?: Team; // show this team's coin when the content reveals a team (خبر / منقلب)
 }
 
 export interface ResultsView {
   jailedName: string | null;
   winningTeam: "loyalists" | "agents" | "none";
-  rows: { name: string; team: Team; cardLabel: string; won: boolean; reason: string }[];
+  // originalTeam ≠ team ⇔ خائن (منقلب) — drives the coin's double reveal
+  rows: { name: string; team: Team; originalTeam: Team; cardLabel: string; won: boolean; reason: string }[];
   tally: { name: string; votes: number }[];
 }
 
@@ -50,13 +52,13 @@ export interface View {
   readySeats?: number[]; // seats that have continued (for the waiting screen)
 
   // operations (one player at a time, randomized order)
-  turn?: { currentName: string; mine: boolean; index: number; total: number; publicLabel: string; publicDesc: string; targetName?: string };
+  turn?: { currentName: string; mine: boolean; index: number; total: number; publicKind: PublicCardKind; publicLabel: string; publicDesc: string; targetName?: string };
   myCard?: CardView; // present only on YOUR turn
   incomingMessage?: { from: string; team: Team }; // نقطة تفتيش: a private message to you (open → close)
   sharedResult?: { with: string; text: string; youAcked?: boolean }; // صدفة حِرجة: you + the holder see the same result (both confirm)
 
   // discussion (public board)
-  board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string }[];
+  board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string; detail?: string }[]; // detail: e.g. نقطة تفتيش «بلّغ فلان» (public)
 
   // voting
   iVoted?: boolean;

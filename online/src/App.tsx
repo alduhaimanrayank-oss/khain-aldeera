@@ -265,6 +265,9 @@ function Bystander({ v }: { v: View }) {
     <>
       <div className="op-title anim-rise">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين</div>
       <div className="anim-pop d1"><OpHover label={t.publicLabel} desc={t.publicDesc} /></div>
+      {t.publicKind === "eteraf" && t.targetName && (
+        <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> بفريقه الحقيقي الحين — بس هم الاثنين يدرون وش انقال</div>
+      )}
     </>
   );
 }
@@ -303,6 +306,7 @@ function MyTurn({ v }: { v: View }) {
   return (
     <>
       <div className="op-title anim-pop">{c.title}</div>
+      {c.teamLogo && <img className="team-coin team-logo anim-coin" src={coin(c.teamLogo)} width={96} height={96} alt="" />}
       <div className="note anim-rise d1">{c.body}</div>
       {c.advice && <div className="advice anim-rise d2">نصيحة: {c.advice}</div>}
 
@@ -351,9 +355,10 @@ function IncomingMessage({ v }: { v: View }) {
         </>
       ) : (
         <>
-          <div className="result-line anim-pop"><b>{m.from}</b> فريقه الحقيقي: <b>{TEAM[m.team]}</b></div>
-          <div className="muted anim-rise d1">احفظها في بالك. سكّر الرسالة عشان ينتقل الدور.</div>
-          <button className="btn anim-rise d2" onClick={() => emit("op:ack")}>سكّرت الرسالة ←</button>
+          <img className="team-coin team-logo anim-coin" src={coin(m.team)} width={96} height={96} alt="" />
+          <div className="result-line anim-pop d1"><b>{m.from}</b> فريقه الحقيقي: <b>{TEAM[m.team]}</b></div>
+          <div className="muted anim-rise d2">احفظها في بالك. سكّر الرسالة عشان ينتقل الدور.</div>
+          <button className="btn anim-rise d3" onClick={() => emit("op:ack")}>سكّرت الرسالة ←</button>
         </>
       )}
       <div className="muted">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b></div>
@@ -396,7 +401,7 @@ function Discussion({ v }: { v: View }) {
         <div className="list">
           {v.board!.map((b, i) => (
             <div className="prow anim-rise" style={{ animationDelay: `${0.2 + i * 0.09}s` }} key={b.seat}>
-              <span>{b.name}</span>
+              <span>{b.name}{b.detail && <span className="muted"> — {b.detail}</span>}</span>
               <span className={`pill ${b.publicKind === "telegram" ? "neutral" : ""}`}>{b.publicLabel}</span>
             </div>
           ))}
@@ -440,15 +445,22 @@ function Voting({ v }: { v: View }) {
   );
 }
 
-// the coin: lands on the jailed player's true team after a long, decelerating spin
-function CoinFlip({ team }: { team: string }) {
-  const [spun, setSpun] = useState(false);
-  useEffect(() => { const id = requestAnimationFrame(() => setSpun(true)); return () => cancelAnimationFrame(id); }, []);
-  const end = team === "agents" ? 2340 : 2160; // front=loyalists (×6 turns), back=agents (×6.5 turns)
+// the coin lands on `landTeam` after a long decelerating spin. If the jailed
+// player is a خائن (landTeam ≠ finalTeam) it holds 2s, then flips over slowly.
+function CoinFlip({ landTeam, finalTeam }: { landTeam: string; finalTeam: string }) {
+  const [stage, setStage] = useState(0); // 0 idle → 1 spin+land → 2 flipped over
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setStage(1));
+    const flip = landTeam !== finalTeam ? setTimeout(() => setStage(2), 3400 + 2000) : null;
+    return () => { cancelAnimationFrame(raf); if (flip) clearTimeout(flip); };
+  }, [landTeam, finalTeam]);
+  const base = landTeam === "agents" ? 2340 : 2160; // odd/even half-turns → back(عملاء)/front(جماعة)
+  const rot = stage === 0 ? 0 : stage === 1 ? base : base + 180;
+  const trans = stage === 1 ? "transform 3.4s cubic-bezier(.13,.66,.12,1)"
+    : stage === 2 ? "transform .9s cubic-bezier(.35,.1,.25,1)" : "none";
   return (
     <div className="coin3d big">
-      <div className="coin3d-inner"
-        style={{ transform: `rotateY(${spun ? end : 0}deg)`, transition: spun ? "transform 3.4s cubic-bezier(.13,.66,.12,1)" : "none" }}>
+      <div className="coin3d-inner" style={{ transform: `rotateY(${rot}deg)`, transition: trans }}>
         <img className="coin-face front" src="/logo-loyalists.png" alt="" />
         <img className="coin-face back" src="/logo-agents.png" alt="" />
       </div>
@@ -456,34 +468,46 @@ function CoinFlip({ team }: { team: string }) {
   );
 }
 
+const TEAM_LAM: Record<string, string> = { agents: "للعملاء", loyalists: "للجماعة" };
+
 // Auto-playing reveal timeline (every client runs it the moment the host reveals):
-//  0 name → 1 «تم القبض» stamp on the name → 2 coin spins → 3 «كان من …!» →
-//  4 name+stamp recede to the top → 5 winners then losers animate in one-by-one.
+//  0 name → 1 «تم القبض» stamp → 2 coin spins onto the ORIGINAL team → 3 «كان من …!»
+//  → (خائن only: coin holds 2s, flips over → 4 «خاين!») → lift → winners/losers one-by-one.
 function Results({ v }: { v: View }) {
   const r = v.result!;
   const jailedRow = r.jailedName ? r.rows.find((x) => x.name === r.jailedName) ?? null : null;
+  const isKhain = !!jailedRow && jailedRow.team !== jailedRow.originalTeam; // منقلب
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const deltas = jailedRow ? [1100, 1500, 4200, 2200, 900] : [1000]; // ms between steps (slow, cinematic)
+    const deltas = jailedRow
+      ? (isKhain ? [1100, 1500, 4200, 2900, 2200, 900] : [1100, 1500, 4200, 2200, 900])
+      : [1000]; // ms between steps (slow, cinematic)
     const timers: ReturnType<typeof setTimeout>[] = [];
     let acc = 0;
     deltas.forEach((d, i) => { acc += d; timers.push(setTimeout(() => setStep(i + 1), acc)); });
     return () => timers.forEach(clearTimeout);
-  }, [jailedRow]);
+  }, [jailedRow, isKhain]);
 
-  const bodyVisible = jailedRow ? step >= 5 : step >= 1;
+  const liftAt = isKhain ? 5 : 4;
+  const bodyVisible = jailedRow ? step >= liftAt + 1 : step >= 1;
   return (
     <div className="screen">
       <Header v={v} />
       <div className="card stack center">
         {jailedRow ? (
-          <div className={`jail-block ${step >= 4 ? "lifted" : ""}`}>
+          <div className={`jail-block ${step >= liftAt ? "lifted" : ""}`}>
             <div className="jail-name-wrap">
               <div className="huge">{jailedRow.name}</div>
               {step >= 1 && <div className="stamp overlay">تم القبض</div>}
             </div>
-            {step >= 2 && step < 4 && <CoinFlip team={jailedRow.team} />}
-            {step >= 3 && <div className={`team-title ${jailedRow.team} reveal-pop`}>كان من {TEAM[jailedRow.team]}!</div>}
+            {step >= 2 && step < liftAt && <CoinFlip landTeam={jailedRow.originalTeam} finalTeam={jailedRow.team} />}
+            {step >= 3 && (isKhain && step >= 4 ? (
+              <div key="khain" className={`team-title ${jailedRow.team} reveal-pop`}>
+                خاين! جحد {TEAM[jailedRow.originalTeam]} وانضم {TEAM_LAM[jailedRow.team]}
+              </div>
+            ) : (
+              <div key="team" className={`team-title ${jailedRow.originalTeam} reveal-pop`}>كان من {TEAM[jailedRow.originalTeam]}!</div>
+            ))}
           </div>
         ) : (
           <>

@@ -126,15 +126,11 @@ function buildCard(
       return { type, pair: [shuffled[0], shuffled[1]], sharedTeam: team };
     }
     case "khasmain": {
-      // Both teams always exist globally (even after a flip). Prefer two OTHER
-      // players, but fall back to including self if a side has only the holder.
-      const allIds = players.map((p) => p.id);
-      const byTeam = (t: Team) => allIds.filter((id) => teamOf.get(id) === t);
-      const preferOther = (ids: string[]) => {
-        const o = ids.filter((id) => id !== selfId);
-        return pick(o.length > 0 ? o : ids, rng);
-      };
-      return { type, pair: [preferOther(byTeam("agents")), preferOther(byTeam("loyalists"))] };
+      // two OTHER players on opposite teams — the pair NEVER includes the holder
+      // (dealRound guarantees both teams have a non-holder member for this slot)
+      const byTeam: Record<Team, string[]> = { loyalists: [], agents: [] };
+      for (const id of others) byTeam[teamOf.get(id)!].push(id);
+      return { type, pair: [pick(byTeam.agents, rng), pick(byTeam.loyalists, rng)] };
     }
     case "sudfa":
       return { type, chosenId: null };
@@ -213,6 +209,25 @@ export function dealRound(
     const flip = cardTypes[i] === "munqalib";
     effective.set(s.id, flip ? opposite(s.team) : s.team);
   });
+
+  // Guard: a خصمين holder must never be the SOLE member of their (effective)
+  // team — the pair excludes the holder, so their own side would have no
+  // candidate. Relocate خصمين to a player whose team has ≥2 members (never
+  // the المنقلب slot, so effective teams stay untouched).
+  const ki = cardTypes.indexOf("khasmain");
+  if (ki >= 0) {
+    const size = (t: Team) => skeletons.filter((s) => effective.get(s.id) === t).length;
+    if (size(effective.get(skeletons[ki].id)!) === 1) {
+      const j = skeletons.findIndex(
+        (s, idx) => idx !== ki && cardTypes[idx] !== "munqalib" && size(effective.get(s.id)!) >= 2,
+      );
+      if (j >= 0) {
+        const tmp = cardTypes[ki];
+        cardTypes[ki] = cardTypes[j];
+        cardTypes[j] = tmp;
+      }
+    }
+  }
 
   // Update skeleton teams to effective for info-card construction.
   const effSkeletons = skeletons.map((s) => ({ ...s, team: effective.get(s.id)! }));

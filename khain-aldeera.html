@@ -267,6 +267,7 @@ function dealRound(names, agentOverride){
 
   const eff = {};
   skel.forEach((s,i)=>{ eff[s.id] = types[i]==="munqalib" ? opposite(s.team) : s.team; });
+  { const ki = types.indexOf("khasmain"); if(ki>=0){ const size=t=>skel.filter(s=>eff[s.id]===t).length; if(size(eff[skel[ki].id])===1){ const j=skel.findIndex((s,idx)=>idx!==ki && types[idx]!=="munqalib" && size(eff[s.id])>=2); if(j>=0){ const tmp=types[ki]; types[ki]=types[j]; types[j]=tmp; } } } }
   const teamOf = id => eff[id];
 
   const players = skel.map((s,i)=>({
@@ -293,10 +294,10 @@ function buildCard(type, selfId, skel, teamOf){
       return { type, pair:[sh[0],sh[1]], sharedTeam:team };
     }
     case "khasmain": {
-      const all = skel.map(s=>s.id);
-      const bt = tt => all.filter(id => teamOf(id)===tt);
-      const po = ids => { const o = ids.filter(id=>id!==selfId); return pick(o.length?o:ids); };
-      return { type, pair:[ po(bt("agents")), po(bt("loyalists")) ] };
+      // never includes the holder — dealRound guards the sole-member edge
+      const byTeam = { loyalists:[], agents:[] };
+      others.forEach(id => byTeam[teamOf(id)].push(id));
+      return { type, pair:[ pick(byTeam.agents), pick(byTeam.loyalists) ] };
     }
     case "sudfa":  return { type, chosenId:null };
     case "eteraf": return { type, chosenId:null };

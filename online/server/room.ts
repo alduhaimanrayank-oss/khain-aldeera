@@ -4,7 +4,7 @@ import { createRng } from "../../src/game/rng";
 import { computeResults } from "../../src/game/winComputation";
 import { CARD_LABEL, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../../src/game/labels";
 import { Player, publicKind, isConditionalWin } from "../../src/types";
-import type { PublicCardKind } from "../../src/types";
+import type { PublicCardKind, Team } from "../../src/types";
 import type { View, RoomPhase, CardView } from "../shared/protocol";
 
 // What the table is told (on hover) about each public operation — never the secret content.
@@ -67,6 +67,16 @@ export class Room {
   player(seat: number): Player { return this.game!.players[seat]; }
   nameAt(seat: number) { return this.seats[seat].name; }
   currentSeat() { return this.order[this.turn]; } // active operator (operations phase)
+
+  /** خائن flip timing: the منقلب flips the moment they open their برقية (their own
+   *  turn). Team-revealing ops (خبر/صدفة) read a player's team AS OF the current
+   *  turn — before the flip they still count as their original team. */
+  private teamAsRead(seat: number): Team {
+    const p = this.player(seat);
+    if (p.card.type !== "munqalib") return p.team;
+    const flipPos = this.order.indexOf(seat); // they flip at their own turn
+    return flipPos >= 0 && this.turn >= flipPos ? p.team : p.originalTeam;
+  }
 
   addPlayer(name: string): { ok: boolean; id?: string; error?: string } {
     if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — استنى الجولة الجاية" };
@@ -260,6 +270,7 @@ export class Room {
         mine: seat === cur,
         index: this.turn,
         total: this.order.length,
+        publicKind: kind,
         publicLabel: PUBLIC_LABEL[kind],
         publicDesc: PUBLIC_DESC[kind],
         targetName: target != null ? this.nameAt(target) : undefined, // public: who they chose
@@ -268,14 +279,19 @@ export class Room {
       // نقطة تفتيش: a private confession lands on the chosen player (they open → close it)
       if (holder.card.type === "eteraf" && target === seat) base.incomingMessage = { from: this.nameAt(cur), team: holder.team };
       // صدفة حِرجة: you + the holder look at the same shared result; BOTH confirm to advance
-      if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: `النتيجة: ${sudfaResult(holder.team, this.player(seat).team)}`, youAcked: this.opAcks.has(seat) };
+      if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: `النتيجة: ${sudfaResult(holder.team, this.teamAsRead(seat))}`, youAcked: this.opAcks.has(seat) };
       return base;
     }
 
     if (this.phase === "discussion" && this.game) {
       base.board = this.game.players.map((p, i) => {
         const k = publicKind(p.card.type);
-        return { seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k] };
+        const picked = this.picks.get(i);
+        return {
+          seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k],
+          // نقطة تفتيش is public knowledge: everyone saw who confessed to whom
+          detail: p.card.type === "eteraf" && picked != null ? `بلّغ ${this.nameAt(picked)}` : undefined,
+        };
       });
       return base;
     }
@@ -297,7 +313,7 @@ export class Room {
         rows: round.results.map((r) => {
           const i = this.game!.players.findIndex((p) => p.id === r.playerId);
           const p = this.game!.players[i];
-          return { name: this.nameAt(i), team: p.team, cardLabel: CARD_LABEL[p.card.type], won: r.won, reason: isConditionalWin(p.card.type) ? r.reason : "" };
+          return { name: this.nameAt(i), team: p.team, originalTeam: p.originalTeam, cardLabel: CARD_LABEL[p.card.type], won: r.won, reason: isConditionalWin(p.card.type) ? r.reason : "" };
         }),
         tally: Object.entries(counts).map(([name, votes]) => ({ name, votes })).sort((a, b) => b.votes - a.votes),
       };
@@ -314,14 +330,19 @@ export class Room {
     const picked = this.picks.get(seat);
     const pickedName = picked != null ? this.nameAt(picked) : undefined;
     switch (p.card.type) {
-      case "khabar": return { type: p.card.type, title, body: `جاك علم من مصدر موثوق — ${nm(c.aboutPlayerId as string)} من ${TEAM_LABEL[c.aboutTeam as "agents" | "loyalists"]}.` };
+      case "khabar": {
+        // time-aware: about a منقلب whose turn hasn't come yet → their ORIGINAL team
+        const aboutSeat = this.game!.players.findIndex((x) => x.id === (c.aboutPlayerId as string));
+        const aboutTeam = this.teamAsRead(aboutSeat);
+        return { type: p.card.type, title, body: `جاك علم من مصدر موثوق — ${nm(c.aboutPlayerId as string)} من ${TEAM_LABEL[aboutTeam]}.`, teamLogo: aboutTeam };
+      }
       case "shakhsana": return { type: p.card.type, title, body: `هدفك الوحيد: ورّط ${nm(c.targetId as string)} بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.`, advice: `قل إنه جاك خبر إن ${nm(c.targetId as string)} من العملاء.` };
       case "habib": return { type: p.card.type, title, body: `فوز مشروط: وقعت في حب ${nm(c.belovedId as string)} — ما تفوز إلا إذا هو فاز.`, advice: `افزع له وقل إن جاك خبر إن ${nm(c.belovedId as string)} من الجماعة.` };
-      case "munqalib": return { type: p.card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[(c.flippedTo as "agents" | "loyalists")]} — تفوز إذا فاز فريقك الجديد.` };
+      case "munqalib": return { type: p.card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[(c.flippedTo as "agents" | "loyalists")]} — تفوز إذا فاز فريقك الجديد.`, teamLogo: c.flippedTo as Team };
       case "intihari": return { type: p.card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
       case "sayda": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `صدت ${nm(pr[0])} و ${nm(pr[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` }; }
       case "khasmain": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `${nm(pr[0])} و ${nm(pr[1])} ضد بعض — بس ما تدري مين مع أي فريق.` }; }
-      case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.player(picked).team)}` : undefined, acked: this.opAcks.has(seat) };
+      case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
       case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين تبلّغه — بتوصله رسالة سرّية إنك ${TEAM_LABEL[p.team]}.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }

@@ -54,6 +54,8 @@ describe("dealRound — info cards are truthful", () => {
         }
         if (c.type === "khasmain") {
           const [a, b] = c.pair;
+          expect(a).not.toBe(p.id);
+          expect(b).not.toBe(p.id);
           expect(teamOf(players, a)).not.toBe(teamOf(players, b));
         }
         if (c.type === "khabar") {
@@ -62,6 +64,21 @@ describe("dealRound — info cards are truthful", () => {
         }
         if (c.type === "shakhsana") expect(c.targetId).not.toBe(p.id);
         if (c.type === "habib") expect(c.belovedId).not.toBe(p.id);
+      }
+    }
+  });
+
+  it("خصمين never names its holder, even in extreme team splits (1 vs n-1)", () => {
+    for (let seed = 0; seed < 400; seed++) {
+      const n = 5 + (seed % 6);
+      // sweep every custom agent count incl. 1 and n-1 (the sole-member edges)
+      const { players } = dealRound(NAMES(n), createRng(seed * 7 + 3), 1 + (seed % (n - 1)));
+      for (const p of players) {
+        if (p.card.type === "khasmain") {
+          expect(p.card.pair[0]).not.toBe(p.id);
+          expect(p.card.pair[1]).not.toBe(p.id);
+          expect(teamOf(players, p.card.pair[0])).not.toBe(teamOf(players, p.card.pair[1]));
+        }
       }
     }
   });
