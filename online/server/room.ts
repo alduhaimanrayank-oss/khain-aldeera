@@ -22,6 +22,23 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
+// DEMO_DEAL=1 → every room deals this fixed review hand (منقلب + انتحاري + نقطة تفتيش).
+// Cards follow JOIN ORDER: 1st صدفة حِرجة · 2nd انتحاري · 3rd نقطة تفتيش · 4th المنقلب (جماعة→عملاء) · 5th صِيدَة.
+// Original teams: ٣ جماعة (1st,3rd,4th) · ٢ عملاء (2nd,5th); بعد الانقلاب: ٣ع/٢ج.
+function demoDeal(): { players: Player[] } {
+  const P = (i: number, team: Player["team"], originalTeam: Player["team"], card: Player["card"]): Player =>
+    ({ id: `p${i}`, name: `p${i}`, team, originalTeam, card });
+  return {
+    players: [
+      P(0, "loyalists", "loyalists", { type: "sudfa", chosenId: null }),
+      P(1, "agents", "agents", { type: "intihari" }),
+      P(2, "loyalists", "loyalists", { type: "eteraf", chosenId: null }),
+      P(3, "agents", "loyalists", { type: "munqalib", flippedTo: "agents" }),
+      P(4, "agents", "agents", { type: "sayda", pair: ["p1", "p3"], sharedTeam: "agents" }),
+    ],
+  };
+}
+
 interface Seat {
   id: string; // stable playerId (survives reconnects)
   name: string;
@@ -113,10 +130,14 @@ export class Room {
 
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; }
+  private deal(agentCount?: number): { players: Player[] } {
+    if (process.env.DEMO_DEAL) return demoDeal(); // review mode: fixed hand every round
+    return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount);
+  }
 
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
-    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), this.agentCount);
+    this.game = this.deal(this.agentCount);
     this.beginAssignments();
     return true;
   }
@@ -125,7 +146,7 @@ export class Room {
   restart(by: string): boolean {
     if (this.phase === "lobby" || !this.game || this.seatOf(by) < 0) return false;
     const keepAgents = this.game.players.filter((p) => p.originalTeam === "agents").length;
-    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), keepAgents);
+    this.game = this.deal(keepAgents);
     this.beginAssignments();
     return true;
   }
@@ -215,7 +236,7 @@ export class Room {
   playAgain(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
     const keepAgents = this.game ? this.game.players.filter((p) => p.originalTeam === "agents").length : undefined;
-    this.game = dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), keepAgents);
+    this.game = this.deal(keepAgents);
     this.beginAssignments();
   }
   toLobby(by: string) {
