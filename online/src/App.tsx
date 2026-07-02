@@ -265,7 +265,7 @@ function Lobby({ v }: { v: View }) {
   return (
     <div className="screen">
       <Header v={v} />
-      <div className="card stack">
+      <div className="card clear stack">
         <div className="center">
           <div className="muted">كود الغرفة — وزّعه على صحبك</div>
           <div className="code-big anim-pop">{v.code}</div>
@@ -535,8 +535,7 @@ function Discussion({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card stack">
-        <div className="op-title center anim-pop">المجلس المفتوح</div>
-        <div className="note center anim-rise d1">هذي عمليات الطاولة المكشوفة. البرقيات نوعها مخفي. اتناقشوا (صوت/ديسكورد)، وبعدها صوّتوا.</div>
+        <div className="op-title xl center anim-pop">المجلس المفتوح</div>
         <div className="list">
           {v.board!.map((b, i) => (
             <div className="prow anim-rise" style={{ animationDelay: `${0.2 + i * 0.09}s` }} key={b.seat}>
@@ -590,13 +589,13 @@ function CoinFlip({ landTeam, finalTeam }: { landTeam: string; finalTeam: string
   const [stage, setStage] = useState(0); // 0 idle → 1 spin+land → 2 flipped over
   useEffect(() => {
     const raf = requestAnimationFrame(() => setStage(1));
-    const flip = landTeam !== finalTeam ? setTimeout(() => setStage(2), 3400 + 2000) : null;
+    const flip = landTeam !== finalTeam ? setTimeout(() => setStage(2), 4600 + 2200) : null;
     return () => { cancelAnimationFrame(raf); if (flip) clearTimeout(flip); };
   }, [landTeam, finalTeam]);
   const base = landTeam === "agents" ? 2340 : 2160; // odd/even half-turns → back(عملاء)/front(جماعة)
   const rot = stage === 0 ? 0 : stage === 1 ? base : base + 180;
-  const trans = stage === 1 ? "transform 3.4s cubic-bezier(.13,.66,.12,1)"
-    : stage === 2 ? "transform .9s cubic-bezier(.35,.1,.25,1)" : "none";
+  const trans = stage === 1 ? "transform 4.6s cubic-bezier(.13,.66,.12,1)"
+    : stage === 2 ? "transform 1s cubic-bezier(.35,.1,.25,1)" : "none";
   return (
     <div className="coin3d big">
       <div className="coin3d-inner" style={{ transform: `rotateY(${rot}deg)`, transition: trans }}>
@@ -619,8 +618,8 @@ function Results({ v }: { v: View }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     const deltas = jailedRow
-      ? (isKhain ? [1100, 1500, 4200, 2900, 2200, 900] : [1100, 1500, 4200, 2200, 900])
-      : [1000]; // ms between steps (slow, cinematic)
+      ? (isKhain ? [1500, 2000, 5300, 3100, 3200, 1200] : [1500, 2000, 5300, 3000, 1200])
+      : [1200]; // ms between steps (slow, cinematic — coin spins 4.6s inside the third beat)
     const timers: ReturnType<typeof setTimeout>[] = [];
     let acc = 0;
     deltas.forEach((d, i) => { acc += d; timers.push(setTimeout(() => setStep(i + 1), acc)); });
@@ -667,7 +666,7 @@ function ResultsBody({ v, r }: { v: View; r: NonNullable<View["result"]> }) {
   // one-by-one stagger: winners title, winner rows, losers title, loser rows, then controls
   const lTitleIdx = 1 + winners.length;
   const ctrlIdx = lTitleIdx + 1 + losers.length;
-  const delay = (i: number) => ({ animationDelay: `${i * 0.34}s` });
+  const delay = (i: number) => ({ animationDelay: `${i * 0.45}s` });
   return (
     <>
       {r.winningTeam === "none" ? (
@@ -700,9 +699,9 @@ function ResultGroup({ title, color, rows, startIdx }: { title: string; color: s
   if (!rows.length) return null;
   return (
     <div className="w100">
-      <div className="op-title reveal-row" style={{ color, animationDelay: `${startIdx * 0.34}s` }}>{title}</div>
+      <div className="op-title reveal-row" style={{ color, animationDelay: `${startIdx * 0.45}s` }}>{title}</div>
       {rows.map((x, i) => (
-        <div className="result-row reveal-row" key={i} style={{ animationDelay: `${(startIdx + 1 + i) * 0.34}s` }}>
+        <div className="result-row reveal-row" key={i} style={{ animationDelay: `${(startIdx + 1 + i) * 0.45}s` }}>
           <img className="team-coin sm" src={coin(x.team)} width={30} height={30} alt="" />
           <div className="grow">
             <div><b>{x.name}</b> <span className="muted">· {x.cardLabel}</span></div>

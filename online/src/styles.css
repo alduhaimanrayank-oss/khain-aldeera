@@ -18,6 +18,12 @@ body {
   border: 1px solid var(--border); border-radius: 16px; padding: 22px;
   box-shadow: 0 8px 22px #00000055, inset 0 1px 0 rgba(255,240,214,.1); }
 .stack { display: flex; flex-direction: column; gap: 14px; }
+
+/* transparent variant (lobby): the alley artwork stays fully visible behind it */
+.card.clear { background: rgba(20, 13, 7, .30); border-color: rgba(92, 70, 48, .55);
+  box-shadow: none; backdrop-filter: blur(2.5px); }
+.card.clear .prow { background: rgba(58, 42, 28, .42); }
+.card.clear .setup-fixed { background: rgba(58, 42, 28, .42); }
 .center { text-align: center; }
 .muted { color: var(--muted); font-size: 14px; }
 .w100 { width: 100%; } .grow { flex: 1; } .row { display: flex; gap: 10px; } .row.w100 > * { flex: 1; }
