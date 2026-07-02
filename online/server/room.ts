@@ -388,7 +388,7 @@ export class Room {
       case "sayda": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `صدت ${nm(pr[0])} و ${nm(pr[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` }; }
       case "khasmain": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `${nm(pr[0])} و ${nm(pr[1])} ضد بعض — بس ما تدري مين مع أي فريق.` }; }
       case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
-      case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين تبلّغه — بتوصله رسالة سرّية إنك ${TEAM_LABEL[p.team]}.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
+      case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك لواحد. اختر مين تبلّغه وبتوصله رسالة سرّية.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }
 }

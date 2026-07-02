@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
 import type { View } from "../shared/protocol";
+import type { PublicCardKind } from "../../src/types";
 
 const TEAM: Record<string, string> = { agents: "العملاء", loyalists: "الجماعة" };
 const coin = (team: string) => (team === "agents" ? "/logo-agents.png" : "/logo-loyalists.png");
@@ -38,68 +39,182 @@ function RestartIcon() {
 function TeamIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6" /><path d="M15.5 5.6a3.2 3.2 0 1 1 1.2 6.2" /><path d="M16.6 14.6c2.3.3 3.9 1.8 4.4 4.4" /></svg>;
 }
+function GearIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3.1" /><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6" /></svg>;
+}
+function RulesIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M9 7h7" opacity="0.7" /><path d="M9 11h5" opacity="0.7" /></svg>;
+}
+
+// monoline glyphs for the public operations (ported from the phone game's OpIcon)
+function OpGlyph({ kind, size = 34 }: { kind: PublicCardKind; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === "telegram" && <>
+        <rect x="3.3" y="6" width="17.4" height="12.6" rx="1.8" />
+        <path d="M3.6 7 L12 12.8 L20.4 7" />
+        <circle cx="12" cy="15.6" r="2.3" fill="currentColor" stroke="none" opacity="0.85" />
+      </>}
+      {kind === "sayda" && <>
+        <path d="M12 3.2 C6.3 3.2 3.2 7 3.2 11 C3.2 15.8 7 19.4 12 19.4 C17 19.4 20.8 15.8 20.8 11 C20.8 7 17.7 3.2 12 3.2 Z" />
+        <path d="M12 19.4 L12 22.4" />
+        <path d="M8.6 11 L9.9 9 L11.2 11 L9.9 13 Z" fill="currentColor" stroke="none" opacity="0.55" />
+        <path d="M12.8 11 L14.1 9 L15.4 11 L14.1 13 Z" fill="currentColor" stroke="none" opacity="0.55" />
+      </>}
+      {kind === "khasmain" && <>
+        <path d="M19.6 4.6 C14 6 9.6 9.8 5.2 18.4" />
+        <path d="M5.2 18.4 L3.6 20.4" />
+        <path d="M4.4 4.6 C10 6 14.4 9.8 18.8 18.4" />
+        <path d="M18.8 18.4 L20.4 20.4" />
+        <circle cx="3.6" cy="20.6" r="1" fill="currentColor" stroke="none" opacity="0.8" />
+        <circle cx="20.4" cy="20.6" r="1" fill="currentColor" stroke="none" opacity="0.8" />
+      </>}
+      {kind === "sudfa" && <>
+        <path d="M2.4 12 C6 6.6 18 6.6 21.6 12 C18 17.4 6 17.4 2.4 12 Z" />
+        <circle cx="12" cy="12" r="3.1" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+      </>}
+      {kind === "eteraf" && <>
+        <path d="M4 5.6 H20 A1.9 1.9 0 0 1 21.9 7.5 V14.5 A1.9 1.9 0 0 1 20 16.4 H11.4 L7 20.4 V16.4 H4 A1.9 1.9 0 0 1 2.1 14.5 V7.5 A1.9 1.9 0 0 1 4 5.6 Z" />
+        <path d="M7.4 10 H16.6" opacity="0.7" />
+        <path d="M7.4 13 H12.6" opacity="0.7" />
+      </>}
+    </svg>
+  );
+}
+
+// bold every player name inside server-built copy (operations bodies/results)
+function escapeRe(s: string) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function BoldNames({ text, v }: { text: string; v: View }) {
+  const names = v.players.map((p) => p.name).filter(Boolean);
+  if (!names.length || !text) return <>{text}</>;
+  const re = new RegExp(`(${[...names].sort((a, b) => b.length - a.length).map(escapeRe).join("|")})`, "g");
+  return <>{text.split(re).map((part, i) => (names.includes(part) ? <b key={i}>{part}</b> : part))}</>;
+}
 
 function Header({ v }: { v: View }) {
   const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [peek, setPeek] = useState(false);
-  // go back to your assignment any time mid-game (your own info, shown privately)
-  const canPeek = !!v.myTeam && (v.phase === "operations" || v.phase === "discussion" || v.phase === "voting");
-  const close = () => { setOpen(false); setConfirm(false); };
+  const [panel, setPanel] = useState<null | "settings" | "roles" | "rules">(null);
+  const pick = (p: "settings" | "roles" | "rules") => { setPanel(p); setOpen(false); };
   return (
     <div className="header">
-      <button className="icon-btn" aria-label="القائمة" onClick={() => { setOpen((o) => !o); setConfirm(false); }}><FolderIcon /></button>
+      <button className="icon-btn" aria-label="القائمة" onClick={() => setOpen((o) => !o)}><FolderIcon /></button>
       <span className="logo-title">خائن الديرة</span>
       <div className="header-right">
         <span className="code-chip">الكود: <b>{v.code}</b></span>
         <span className="muted">{v.you.name}</span>
       </div>
-      {open && <div className="menu-backdrop" onClick={close} />}
+      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
       {open && (
         <div className="menu-panel">
-          {v.phase === "lobby" ? (
-            <div className="muted center" style={{ padding: 8 }}>لا شي بعد</div>
-          ) : confirm ? (
-            <div className="stack">
-              <div className="muted center">متأكد؟ بتعيد اللعبة من الأول بنفس اللاعبين.</div>
-              <div className="row">
-                <button className="btn danger sm" onClick={() => { emit("room:restart"); close(); }}>نعم، أعد</button>
-                <button className="btn ghost sm" onClick={() => setConfirm(false)}>لا</button>
-              </div>
-            </div>
-          ) : (
-            <>
-              {canPeek && <button className="menu-item" onClick={() => { setPeek(true); close(); }}><TeamIcon /><span>اعرض فريقي</span></button>}
-              <button className="menu-item" onClick={() => setConfirm(true)}><RestartIcon /><span>إعادة اللعبة</span></button>
-            </>
-          )}
+          <button className="menu-item" onClick={() => pick("settings")}><GearIcon /><span>الإعدادات</span></button>
+          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>الأدوار</span></button>
+          <button className="menu-item" onClick={() => pick("rules")}><RulesIcon /><span>القوانين</span></button>
         </div>
       )}
-      {peek && <TeamPeek v={v} onClose={() => setPeek(false)} />}
+      {panel === "settings" && <SettingsPanel v={v} onClose={() => setPanel(null)} />}
+      {panel === "roles" && <RolesPanel v={v} onClose={() => setPanel(null)} />}
+      {panel === "rules" && <RulesPanel onClose={() => setPanel(null)} />}
     </div>
   );
 }
 
-// private overlay: re-view your team mid-game, then close it again.
-// A منقلب whose flip happened sees his NEW team + a reminder he flipped blind.
-function TeamPeek({ v, onClose }: { v: View; onClose: () => void }) {
-  const mates = v.teammates ?? [];
-  const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
+function Overlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="card stack center peek-card" onClick={(e) => e.stopPropagation()}>
-        <div className="share-note">لك انت بس — سكّرها قبل لا أحد يشوف</div>
-        <img className="team-coin team-logo" src={coin(v.myTeam!)} width={120} height={120} alt="" />
-        <div className={`team-title ${v.myTeam}`}>{TEAM[v.myTeam!]}</div>
-        {v.flipped && (
-          <div className="result-line alt">انقلبت — جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
-        )}
-        {v.teammates && (
-          <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
-        )}
+      <div className="card stack panel-card" onClick={(e) => e.stopPropagation()}>
+        <div className="op-title center">{title}</div>
+        {children}
         <button className="btn" onClick={onClose}>سكّر</button>
       </div>
     </div>
+  );
+}
+
+function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Overlay title="الإعدادات" onClose={onClose}>
+      {v.phase !== "lobby" && (confirm ? (
+        <div className="stack">
+          <div className="muted center">متأكد؟ بتعيد اللعبة من الأول بنفس اللاعبين.</div>
+          <div className="row">
+            <button className="btn danger" onClick={() => { emit("room:restart"); onClose(); }}>نعم، أعد</button>
+            <button className="btn ghost" onClick={() => setConfirm(false)}>لا</button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn ghost" onClick={() => setConfirm(true)}><RestartIcon /> إعادة اللعبة — بنفس اللاعبين</button>
+      ))}
+      <button className="btn ghost" onClick={leave}>خروج من الغرفة</button>
+    </Overlay>
+  );
+}
+
+// الأدوار: your own team (private) on top, then a reference of every card in the game
+const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { name: string; desc: string }[] }[] = [
+  { kind: "telegram", name: "برقية", desc: "رسالة مختومة — نوعها مخفي عن الطاولة، وتكون وحدة من هذي:", subs: [
+    { name: "خبر", desc: "معلومة صادقة عن فريق لاعب ثاني." },
+    { name: "شخصنة", desc: "تفوز فقط إذا انسجن هدفك — حتى لو خسر فريقك." },
+    { name: "غرام", desc: "تفوز فقط إذا فاز اللي وقعت في حبه." },
+    { name: "الخائن", desc: "تنقلب للفريق الثاني وتفوز معه." },
+    { name: "انتحاري", desc: "تفوز فقط إذا انت انسجنت — وتحرق الجولة على الكل." },
+  ]},
+  { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق — بدون ما تعرف أي فريق." },
+  { kind: "khasmain", name: "خصمين", desc: "تعرف إن لاعبين اثنين (غيرك) ضد بعض." },
+  { kind: "sudfa", name: "صدفة حِرجة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
+  { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية — والطاولة تعرف مين بلّغت." },
+];
+
+function RolesPanel({ v, onClose }: { v: View; onClose: () => void }) {
+  const mates = v.teammates ?? [];
+  const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
+  return (
+    <Overlay title="الأدوار" onClose={onClose}>
+      {v.myTeam && (
+        <div className="stack center">
+          <div className="share-note">فريقك — لك انت بس، سكّرها قبل لا أحد يشوف</div>
+          <img className="team-coin team-logo" src={coin(v.myTeam)} width={90} height={90} alt="" />
+          <div className={`team-title big ${v.myTeam}`}>{TEAM[v.myTeam]}</div>
+          {v.flipped && (
+            <div className="result-line alt">انقلبت — جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
+          )}
+          {v.teammates && (
+            <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
+          )}
+          <div className="divider" />
+        </div>
+      )}
+      {CARD_GUIDE.map((g) => (
+        <div className="role-row" key={g.name}>
+          <span className="role-glyph"><OpGlyph kind={g.kind} size={24} /></span>
+          <div className="grow">
+            <b>{g.name}</b>
+            <div className="reason">{g.desc}</div>
+            {g.subs?.map((s) => (
+              <div className="role-sub" key={s.name}><b>{s.name}</b> — {s.desc}</div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Overlay>
+  );
+}
+
+function RulesPanel({ onClose }: { onClose: () => void }) {
+  const rules = [
+    "فريقين سريين: الجماعة والعملاء. العملاء يعرفون بعض، والجماعة لا.",
+    "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها المجلس المفتوح، بعدها تصويت سري.",
+    "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",
+    "التعادل ما يسجن أحد — ويفوز العملاء.",
+    "أصحاب البطاقات الشرطية (شخصنة، غرام، انتحاري) يُحكمون ببطاقتهم فقط، مو بفريقهم.",
+    "الانتحاري إذا انسجن يحرق الجولة — ولا أحد يفوز غيره.",
+    "الخائن ينقلب وسط العمليات ويفوز مع فريقه الجديد.",
+  ];
+  return (
+    <Overlay title="القوانين" onClose={onClose}>
+      <ul className="rules-list">{rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
+    </Overlay>
   );
 }
 
@@ -231,11 +346,10 @@ function OpsIntro({ v }: { v: View }) {
         <div className="note anim-rise d2">
           كل لاعب بدوره ينفّذ عمليته بسرّية، والباقين يشوفون مين دوره ونوع عمليته. لما يخلّص الكل، نفتح المجلس للنقاش.
         </div>
-        <div className="muted anim-rise d3">الترتيب عشوائي — مو حسب من دخل أول.</div>
         {v.you.isHost ? (
-          <button className="btn anim-rise d4" onClick={() => emit("host:startOperations")}>ابدأ العمليات ←</button>
+          <button className="btn anim-rise d3" onClick={() => emit("host:startOperations")}>ابدأ العمليات ←</button>
         ) : (
-          <div className="muted anim-rise d4">المضيف بيبدأ العمليات<Dots /></div>
+          <div className="muted anim-rise d3">المضيف بيبدأ العمليات<Dots /></div>
         )}
       </div>
     </div>
@@ -267,25 +381,19 @@ function Bystander({ v }: { v: View }) {
   const t = v.turn!;
   return (
     <>
-      <div className="op-title anim-rise">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b> الحين</div>
-      <div className="anim-pop d1"><OpHover label={t.publicLabel} desc={t.publicDesc} /></div>
+      <div className="op-title anim-rise">دور <b style={{ color: "var(--sand)" }}>{t.currentName}</b></div>
+      <div className="op-badge anim-pop d1">
+        <OpGlyph kind={t.publicKind} size={42} />
+        <span className="op-name">{t.publicLabel}</span>
+      </div>
+      <div className="muted anim-rise d2">{t.publicDesc}</div>
       {t.publicKind === "eteraf" && t.targetName && (
-        <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> بفريقه الحقيقي الحين — بس هم الاثنين يدرون وش انقال</div>
+        <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> برسالة سرّية — بس هم الاثنين يدرون وش فيها</div>
       )}
       {t.publicKind === "sudfa" && t.targetName && (
         <div className="note anim-rise">اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b> — يشوفون النتيجة مع بعض، وانتم لا</div>
       )}
     </>
-  );
-}
-
-// the public operation name with an in-game tooltip (hover to read what it does)
-function OpHover({ label, desc }: { label: string; desc: string }) {
-  return (
-    <div className="op-name-wrap">
-      <span className="op-name" tabIndex={0}>{label}</span>
-      <span className="op-tip" role="tooltip">{desc}</span>
-    </div>
   );
 }
 
@@ -302,9 +410,13 @@ function MyTurn({ v }: { v: View }) {
   if (!opened) {
     return (
       <>
-        <div className="muted anim-rise">دورك — العملية لك بس، الباقي ما يشوفون محتواها</div>
-        <div className="op-title xl anim-pop d1">{v.turn!.publicLabel}</div>
-        <button className="btn anim-rise d2" onClick={() => setOpened(true)}>افتح العملية ←</button>
+        <div className="muted anim-rise">العملية لك بس، الباقي ما يشوفون محتواها</div>
+        <div className="op-badge anim-pop d1">
+          <OpGlyph kind={v.turn!.publicKind} size={48} />
+          <span className="op-title xl">{v.turn!.publicLabel}</span>
+        </div>
+        <div className="muted anim-rise d2">{v.turn!.publicDesc}</div>
+        <button className="btn anim-rise d3" onClick={() => setOpened(true)}>افتح العملية ←</button>
       </>
     );
   }
@@ -314,8 +426,8 @@ function MyTurn({ v }: { v: View }) {
     <>
       <div className="op-title anim-pop">{c.title}</div>
       {c.teamLogo && <img className="team-coin team-logo anim-coin" src={coin(c.teamLogo)} width={96} height={96} alt="" />}
-      <div className="note anim-rise d1">{c.body}</div>
-      {c.advice && <div className="advice anim-rise d2">نصيحة: {c.advice}</div>}
+      <div className="note anim-rise d1"><BoldNames text={c.body} v={v} /></div>
+      {c.advice && <div className="advice anim-rise d2">نصيحة: <BoldNames text={c.advice} v={v} /></div>}
 
       {needPick && (
         <>
@@ -334,7 +446,7 @@ function MyTurn({ v }: { v: View }) {
 
       {isEteraf && picked && (
         <>
-          {c.result && <div className="result-line anim-pop">{c.result}</div>}
+          {c.result && <div className="result-line anim-pop"><BoldNames text={c.result} v={v} /></div>}
           <div className="muted anim-rise d1">بانتظار <b>{c.pickedName}</b> يفتح الرسالة ويسكّرها<Dots /></div>
         </>
       )}
@@ -357,7 +469,7 @@ function IncomingMessage({ v }: { v: View }) {
       {!open ? (
         <>
           <div className="msg-closed anim-pop d1">وصلتك رسالة سرّية من <b>{m.from}</b></div>
-          <div className="muted anim-rise d2">الطاولة تعرف إنك انت اللي يفتّش <b>{m.from}</b>، بس ما يدرون وش فيها.</div>
+          <div className="muted anim-rise d2">الطاولة تعرف إنك انت اللي تفتّش <b>{m.from}</b>.</div>
           <button className="btn anim-rise d3" onClick={() => setOpen(true)}>افتح الرسالة ←</button>
         </>
       ) : (
@@ -387,7 +499,7 @@ function SharedScreen({ v }: { v: View }) {
 function SudfaPanel({ withName, text, acked }: { withName: string; text?: string; acked: boolean }) {
   return (
     <>
-      <div className="share-note anim-rise">انت و {withName} تشوفون نفس الشاشة</div>
+      <div className="share-note anim-rise">انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
       {text && <div className="result-line anim-pop d1">{text}</div>}
       {acked ? (
         <div className="muted anim-rise">✓ اعتمدت — بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور<Dots /></div>
@@ -428,7 +540,7 @@ function Voting({ v }: { v: View }) {
         <div className="op-title xl anim-pop">مين ينسجن؟</div>
         {v.iVoted ? (
           <>
-            <div className="result-line anim-pop">✓ صوتك انسجّل — سرّي</div>
+            <div className="result-line anim-pop">✓ صوتك تسجّل</div>
             <div className="muted anim-rise d1">صوّتوا: {v.votedCount}/{v.players.length}</div>
             {allVoted ? (
               v.you.isHost
