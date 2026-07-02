@@ -46,8 +46,7 @@ interface Seat {
   connected: boolean;
 }
 
-const PLAYERS = 5; // online game is fixed to exactly 5 players (2 عملاء · 3 جماعة)
-const ADJ = ["نمر", "صقر", "بدر", "ليث", "ريم", "غيم", "رعد", "سيف", "ورد", "نخل"];
+// 5–10 players; العملاء ≈ الثلث via the engine's agentCountFor(n)
 function makeCode(taken: Set<string>): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let c = "";
@@ -114,7 +113,7 @@ export class Room {
     const lost = this.seats.find((s) => !s.connected && s.name === norm);
     if (lost) { lost.connected = true; return { ok: true, id: lost.id }; }
     if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — إذا طاح اتصالك، ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
-    if (this.seats.length >= PLAYERS) return { ok: false, error: "الغرفة ممتلئة — اللعبة لـ ٥ لاعبين بس" };
+    if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة — الحد الأقصى ١٠ لاعبين" };
     // names must be unique: they're the rejoin key (and ambiguity kills deduction talk)
     if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ — اختر اسم ثاني" };
     const id = randomUUID();
@@ -145,12 +144,12 @@ export class Room {
     this.agentCount = Math.min(Math.max(Math.round(count), b.min), b.max);
   }
 
-  canStart() { return this.seats.length === PLAYERS; }
+  canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
 
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; }
   private deal(agentCount?: number): { players: Player[] } {
-    if (process.env.DEMO_DEAL) return demoDeal(); // review mode: fixed hand every round
+    if (process.env.DEMO_DEAL && this.seats.length === 5) return demoDeal(); // review mode: fixed 5-player hand
     return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount);
   }
 
@@ -269,14 +268,14 @@ export class Room {
     const base: View = {
       phase: this.phase,
       code: this.code,
-      minPlayers: PLAYERS,
-      maxPlayers: PLAYERS,
+      minPlayers: MIN_PLAYERS,
+      maxPlayers: MAX_PLAYERS,
       you: { seat, name: this.seats[seat]?.name ?? "", isHost: this.isHost(id) },
       players: this.seats.map((s, i) => ({ seat: i, name: s.name, connected: s.connected, isHost: s.id === this.hostId })),
     };
 
     if (this.phase === "lobby") {
-      base.agentCount = agentCountFor(PLAYERS); // fixed: 2 عملاء · 3 جماعة (no agentBounds → client hides the stepper)
+      base.agentCount = agentCountFor(this.seats.length); // العملاء ≈ الثلث بالعدد الحالي
       base.canStart = this.canStart();
       return base;
     }

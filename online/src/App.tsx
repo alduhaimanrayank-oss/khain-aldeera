@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
+import { sfx, isMuted, setMuted } from "./sound";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
 
@@ -150,8 +151,12 @@ function Overlay({ title, onClose, children }: { title: string; onClose: () => v
 
 function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [mute, setMute] = useState(isMuted());
   return (
     <Overlay title="الإعدادات" onClose={onClose}>
+      <button className="btn ghost" onClick={() => { const m = !mute; setMuted(m); setMute(m); if (!m) sfx.tick(); }}>
+        الصوت: {mute ? "مطفي — اضغط تشغّله" : "شغال — اضغط تطفيه"}
+      </button>
       {v.phase !== "lobby" && (confirm ? (
         <div className="stack">
           <div className="muted center">متأكد؟ بتعيد اللعبة من الأول بنفس اللاعبين.</div>
@@ -183,12 +188,12 @@ const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { n
   { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية — والطاولة تعرف مين بلّغت." },
 ];
 
-function RolesPanel({ v, onClose }: { v: View; onClose: () => void }) {
-  const mates = v.teammates ?? [];
+function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
+  const mates = v?.teammates ?? [];
   const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
     <Overlay title="الأدوار" onClose={onClose}>
-      {v.myTeam && (
+      {v?.myTeam && (
         <div className="stack center">
           <div className="share-note">فريقك — لك انت بس، سكّرها قبل لا أحد يشوف</div>
           <img className="team-coin team-logo" src={coin(v.myTeam)} width={90} height={90} alt="" />
@@ -220,6 +225,7 @@ function RolesPanel({ v, onClose }: { v: View; onClose: () => void }) {
 
 function RulesPanel({ onClose }: { onClose: () => void }) {
   const rules = [
+    "اللعبة من ٥ إلى ١٠ لاعبين — والعملاء تقريبًا ثلث المجلس.",
     "فريقين سريين: الجماعة والعملاء. العملاء يعرفون بعض، والجماعة لا.",
     "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها المجلس المفتوح، بعدها تصويت سري.",
     "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",
@@ -240,11 +246,12 @@ function Landing() {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
+  const [panel, setPanel] = useState<null | "roles" | "rules">(null);
   const ok = name.trim().length > 0;
   return (
     <Center>
       <div className="logo-title big anim-pop">خائن الديرة</div>
-      <div className="muted center anim-rise d1">لعبة الخداع — أونلاين</div>
+      <div className="muted center anim-rise d1">لعبة الخداع — أونلاين · من ٥ إلى ١٠ لاعبين</div>
       <input className="input anim-rise d2" placeholder="اسمك" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
       <button className="btn anim-rise d3" disabled={!ok} onClick={() => createRoom(name.trim())}>أنشئ غرفة (أنت المضيف)</button>
       <div className="divider anim-rise d3">أو</div>
@@ -253,6 +260,12 @@ function Landing() {
         <button className="btn ghost" disabled={!ok || code.trim().length < 4} onClick={() => joinRoom(code, name.trim(), (r) => setErr(r.ok ? "" : r.error || "خطأ"))}>ادخل</button>
       </div>
       {err && <div className="warn anim-pop">{err}</div>}
+      <div className="row anim-rise d4">
+        <button className="btn ghost" onClick={() => setPanel("rules")}>القوانين</button>
+        <button className="btn ghost" onClick={() => setPanel("roles")}>الأدوار</button>
+      </div>
+      {panel === "roles" && <RolesPanel onClose={() => setPanel(null)} />}
+      {panel === "rules" && <RulesPanel onClose={() => setPanel(null)} />}
     </Center>
   );
 }
@@ -276,11 +289,15 @@ function Lobby({ v }: { v: View }) {
             </div>
           ))}
         </div>
-        <div className="setup-fixed anim-rise d2">اللعبة لـ <b>٥ لاعبين</b> · <span className="loyal">٣ جماعة</span> · <span className="agent">٢ عملاء</span></div>
+        <div className="setup-fixed anim-rise d2">
+          {v.canStart
+            ? <>بهالعدد ({v.players.length}): <span className="loyal">{v.players.length - (v.agentCount ?? 0)} جماعة</span> · <span className="agent">{v.agentCount} عملاء</span></>
+            : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين — العملاء تقريبًا الثلث</>}
+        </div>
         {host ? (
-          <button className="btn anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? "ابدأ اللعبة" : `محتاجين ٥ لاعبين بالضبط — ${v.players.length}/5`}</button>
+          <button className="btn anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل — ${v.players.length}/5`}</button>
         ) : (
-          <div className="center muted anim-rise d3">{v.canStart ? <>في انتظار المضيف يبدأ<Dots /></> : `بانتظار اكتمال ٥ لاعبين — ${v.players.length}/5`}</div>
+          <div className="center muted anim-rise d3">{v.canStart ? <>في انتظار المضيف يبدأ<Dots /></> : `بانتظار اكتمال ٥ لاعبين على الأقل — ${v.players.length}/5`}</div>
         )}
         <button className="btn link" onClick={leave}>خروج</button>
       </div>
@@ -417,6 +434,7 @@ function Bystander({ v }: { v: View }) {
 function MyTurn({ v }: { v: View }) {
   const c = v.myCard!;
   const [opened, setOpened] = useState(false);
+  useEffect(() => { sfx.yourTurn(); }, []); // دقّتين: جاء دورك
   const picked = !!c.pickedName;
   const needPick = c.needsPick && !picked;
   const isEteraf = c.type === "eteraf";
@@ -450,7 +468,7 @@ function MyTurn({ v }: { v: View }) {
         <>
           <div className="grid anim-rise d2">
             {v.players.filter((p) => p.seat !== v.you.seat).map((p) => (
-              <button key={p.seat} className="choice" onClick={() => emit("op:pick", { targetSeat: p.seat })}>{p.name}</button>
+              <button key={p.seat} className="choice" onClick={() => { sfx.tick(); emit("op:pick", { targetSeat: p.seat }); }}>{p.name}</button>
             ))}
           </div>
           <div className="muted anim-rise d3">اختر لاعب.</div>
@@ -480,6 +498,7 @@ function IncomingMessage({ v }: { v: View }) {
   const m = v.incomingMessage!;
   const t = v.turn!;
   const [open, setOpen] = useState(false);
+  useEffect(() => { sfx.message(); }, []); // وصلتك رسالة سرّية
   return (
     <>
       <div className="op-title anim-pop">نقطة تفتيش</div>
@@ -569,7 +588,7 @@ function Voting({ v }: { v: View }) {
         ) : (
           <div className="grid anim-rise d1">
             {v.players.map((p) => (
-              <button key={p.seat} className="choice" onClick={() => emit("vote:cast", { targetSeat: p.seat })}>
+              <button key={p.seat} className="choice" onClick={() => { sfx.tick(); emit("vote:cast", { targetSeat: p.seat }); }}>
                 {p.name}{p.seat === v.you.seat ? " (أنا)" : ""}
               </button>
             ))}
@@ -585,9 +604,10 @@ function Voting({ v }: { v: View }) {
 function CoinFlip({ landTeam, finalTeam }: { landTeam: string; finalTeam: string }) {
   const [stage, setStage] = useState(0); // 0 idle → 1 spin+land → 2 flipped over
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setStage(1));
-    const flip = landTeam !== finalTeam ? setTimeout(() => setStage(2), 4600 + 2200) : null;
-    return () => { cancelAnimationFrame(raf); if (flip) clearTimeout(flip); };
+    const raf = requestAnimationFrame(() => { setStage(1); sfx.coinSpin(); });
+    const land = setTimeout(() => sfx.coinLand(), 4600);
+    const flip = landTeam !== finalTeam ? setTimeout(() => { setStage(2); sfx.flip(); }, 4600 + 2200) : null;
+    return () => { cancelAnimationFrame(raf); clearTimeout(land); if (flip) clearTimeout(flip); };
   }, [landTeam, finalTeam]);
   const base = landTeam === "agents" ? 2340 : 2160; // odd/even half-turns → back(عملاء)/front(جماعة)
   const rot = stage === 0 ? 0 : stage === 1 ? base : base + 180;
@@ -625,6 +645,10 @@ function Results({ v }: { v: View }) {
 
   const liftAt = isKhain ? 5 : 4;
   const bodyVisible = jailedRow ? step >= liftAt + 1 : step >= 1;
+  useEffect(() => { // sound beats of the ceremony
+    if (jailedRow && step === 1) sfx.stamp();
+    if (step === (jailedRow ? liftAt + 1 : 1)) (r.winningTeam === "none" ? sfx.burn() : sfx.win());
+  }, [step, jailedRow, liftAt, r.winningTeam]);
   return (
     <div className="screen">
       <Header v={v} />
