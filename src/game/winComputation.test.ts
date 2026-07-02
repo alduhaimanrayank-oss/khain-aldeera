@@ -48,7 +48,7 @@ describe("ordinary / team players", () => {
   });
 });
 
-describe("شخصنة", () => {
+describe("حقد", () => {
   it("wins only if its target is the jailed one, regardless of team", () => {
     const target = player("loyalists", { type: "intihari" });
     const sh = player("agents", { type: "shakhsana", targetId: target.id });

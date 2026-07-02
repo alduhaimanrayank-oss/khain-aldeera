@@ -2,7 +2,7 @@
 // Source of truth for the game model: one player = one team + one card.
 //
 // From the table's point of view a player's card is exactly ONE of 5 kinds:
-//   برقية (sealed telegram), صِيدَة, خصمين, صدفة حِرجة, اعتراف
+//   برقية (sealed telegram), صِيدَة, خصمين, مواجهة, اعتراف
 // A برقية hides one of the telegram subtypes below; only the holder sees it.
 
 export type PlayerId = string;
@@ -15,7 +15,7 @@ export type Team = "loyalists" | "agents"; // الجماعة | العملاء
 /** Telegrams (برقية): sealed — the table does NOT know the subtype or content. */
 export type TelegramCardType =
   | "khabar" // خبر — true info, most common, keeps team goal
-  | "shakhsana" // شخصنة — conditional: win if your assigned target is jailed
+  | "shakhsana" // حقد — conditional: win if your assigned target is jailed
   | "habib" // حبيب — conditional: win if your assigned beloved wins
   | "munqalib" // المنقلب — flips affiliation; becomes ordinary player of new team
   | "intihari"; // انتحاري — conditional: win if YOU are the jailed one
@@ -24,7 +24,7 @@ export type TelegramCardType =
 export type RevealedCardType =
   | "sayda" // صِيدَة — privately learn two other players share a team
   | "khasmain" // خصمين — learn two players are on opposite teams
-  | "sudfa" // صدفة حِرجة — pick a player; both privately see a two-way result
+  | "sudfa" // مواجهة — pick a player; both privately see a two-way result
   | "eteraf"; // اعتراف — pick someone to confess your real team to
 
 export type CardType = TelegramCardType | RevealedCardType;

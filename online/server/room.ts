@@ -12,7 +12,7 @@ const PUBLIC_DESC: Record<PublicCardKind, string> = {
   telegram: "برقية سرّية — نوعها مخفي عن الطاولة، صاحبها بس يدري وش فيها.",
   sayda: "صِيدَة — صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
   khasmain: "خصمين — صاحبها يعرف لاعبين على طرفين مختلفين.",
-  sudfa: "صدفة حِرجة — يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
+  sudfa: "مواجهة — يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
   eteraf: "نقطة تفتيش — يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
 };
 
@@ -23,7 +23,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 // DEMO_DEAL=1 → every room deals this fixed review hand (منقلب + انتحاري + نقطة تفتيش).
-// Cards follow JOIN ORDER: 1st صدفة حِرجة · 2nd انتحاري · 3rd نقطة تفتيش · 4th المنقلب (جماعة→عملاء) · 5th صِيدَة.
+// Cards follow JOIN ORDER: 1st مواجهة · 2nd انتحاري · 3rd نقطة تفتيش · 4th المنقلب (جماعة→عملاء) · 5th صِيدَة.
 // Original teams: ٣ جماعة (1st,3rd,4th) · ٢ عملاء (2nd,5th); بعد الانقلاب: ٣ع/٢ج.
 function demoDeal(): { players: Player[] } {
   const P = (i: number, team: Player["team"], originalTeam: Player["team"], card: Player["card"]): Player =>
@@ -64,8 +64,8 @@ export class Room {
   phase: RoomPhase = "lobby";
   agentCount?: number; // host override; undefined = default round(n/3)
   game: { players: Player[] } | null = null;
-  picks = new Map<number, number>(); // operations: holder seat -> chosen seat (صدفة/تفتيش)
-  opAcks = new Set<number>(); // operations: who confirmed the active interactive op (صدفة needs both sides)
+  picks = new Map<number, number>(); // operations: holder seat -> chosen seat (مواجهة/تفتيش)
+  opAcks = new Set<number>(); // operations: who confirmed the active interactive op (مواجهة needs both sides)
   assignReady = new Set<number>(); // assignments continued (own pace)
   order: number[] = []; // operations: randomized turn order (seats) — NOT join order
   turn = 0; // operations: index into `order`; one player at a time
@@ -86,7 +86,7 @@ export class Room {
   currentSeat() { return this.order[this.turn]; } // active operator (operations phase)
 
   /** خائن flip timing: the منقلب flips the moment they open their برقية (their own
-   *  turn). صدفة حِرجة is a LIVE comparison, so it reads a player's team AS OF the
+   *  turn). مواجهة is a LIVE comparison, so it reads a player's team AS OF the
    *  current turn — before the flip they still count as their original team.
    *  (خبر deliberately does NOT use this: الخبر يعطي الفريق النهائي دايمًا.) */
   private teamAsRead(seat: number): Team {
@@ -206,7 +206,7 @@ export class Room {
   }
   // both interactive ops advance via acknowledgement:
   //   نقطة تفتيش → only the CHOSEN player closes the confession
-  //   صدفة حِرجة → BOTH the holder and the chosen player must confirm the shared screen
+  //   مواجهة → BOTH the holder and the chosen player must confirm the shared screen
   opAckBy(by: string) {
     if (this.phase !== "operations") return;
     const cur = this.currentSeat();
@@ -322,7 +322,7 @@ export class Room {
       if (seat === cur) base.myCard = this.describeCard(cur); // only the active player sees content
       // نقطة تفتيش: a private confession lands on the chosen player (they open → close it)
       if (holder.card.type === "eteraf" && target === seat) base.incomingMessage = { from: this.nameAt(cur), team: holder.team };
-      // صدفة حِرجة: you + the holder look at the same shared result; BOTH confirm to advance
+      // مواجهة: you + the holder look at the same shared result; BOTH confirm to advance
       if (holder.card.type === "sudfa" && target === seat) base.sharedResult = { with: this.nameAt(cur), text: `النتيجة: ${sudfaResult(holder.team, this.teamAsRead(seat))}`, youAcked: this.opAcks.has(seat) };
       return base;
     }
@@ -331,10 +331,10 @@ export class Room {
       base.board = this.game.players.map((p, i) => {
         const k = publicKind(p.card.type);
         const picked = this.picks.get(i);
-        // picks are public knowledge: everyone saw who confessed to whom / who shared a صدفة
+        // picks are public knowledge: everyone saw who confessed to whom / who shared a مواجهة
         const detail = picked == null ? undefined
           : p.card.type === "eteraf" ? `بلّغ ${this.nameAt(picked)}`
-          : p.card.type === "sudfa" ? `صدفة مع ${this.nameAt(picked)}`
+          : p.card.type === "sudfa" ? `مواجهة مع ${this.nameAt(picked)}`
           : undefined;
         return { seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k], detail };
       });
@@ -377,7 +377,7 @@ export class Room {
     switch (p.card.type) {
       case "khabar": {
         // ALWAYS the effective (post-flip) team — «الخبر ما يكذب» even across a منقلب,
-        // regardless of turn order. (صدفة stays time-aware; it's a live comparison.)
+        // regardless of turn order. (مواجهة stays time-aware; it's a live comparison.)
         const aboutTeam = c.aboutTeam as Team;
         return { type: p.card.type, title, body: `جاك علم من مصدر موثوق — ${nm(c.aboutPlayerId as string)} من ${TEAM_LABEL[aboutTeam]}.`, teamLogo: aboutTeam };
       }

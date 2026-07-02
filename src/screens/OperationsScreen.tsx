@@ -93,14 +93,14 @@ export function OperationsScreen({ state, dispatch }: Props) {
     </div>
   );
 
-  // صدفة حِرجة
+  // مواجهة
   if (player.card.type === "sudfa") {
     if (interaction !== "sudfaResult") {
       return (
         <div className="col" style={{ flex: 1 }}>
           {nameLine}
           <div className="card col">
-            <div className="big">صدفة حِرجة</div>
+            <div className="big">مواجهة</div>
             <div className="note">
               اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون
               الشاشة.
@@ -222,7 +222,7 @@ function renderPrivateCard(player: Player, nameOf: (id: PlayerId) => string) {
     case "shakhsana":
       return (
         <>
-          <div className="big">شخصنة</div>
+          <div className="big">حقد</div>
           <div className="note">
             هدفك الوحيد: ورّط <b>{nameOf(c.targetId)}</b> بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن
             غيره، تخسر حتى لو فريقك فاز.

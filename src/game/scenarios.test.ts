@@ -29,7 +29,7 @@ describe("scenarios — who wins and why", () => {
     const B = P("عميل_عادي", "agents", { type: "khabar", aboutPlayerId: "x", aboutTeam: "loyalists" });
     const C = P("جماعة_1", "loyalists", { type: "khabar", aboutPlayerId: "x", aboutTeam: "agents" });
     const D = P("جماعة_2", "loyalists", { type: "sayda", pair: ["x", "y"], sharedTeam: "loyalists" });
-    const E = P("شخصنة", "agents", { type: "shakhsana", targetId: C.id });
+    const E = P("حقد", "agents", { type: "shakhsana", targetId: C.id });
     const r = show("انتحاري عميل ينسجن", [A, B, C, D, E], A.id);
     const w = (id: string) => r.results.find((x) => x.playerId === id)!.won;
     expect(r.winningTeam).toBe("none"); // سبويلر: ما فاز ولا فريق
@@ -40,12 +40,12 @@ describe("scenarios — who wins and why", () => {
     expect(w(E.id)).toBe(false); // هدفه (جماعة_1) ما انسجن
   });
 
-  it("انتحاري ينسجن ومعه حبيبه + شخصنة تستهدفه", () => {
+  it("انتحاري ينسجن ومعه حبيبه + حقد تستهدفه", () => {
     const A = P("انتحاري", "agents", { type: "intihari" });
     const L = P("عاشق_الانتحاري", "loyalists", { type: "habib", belovedId: A.id });
     const S = P("يكره_الانتحاري", "agents", { type: "shakhsana", targetId: A.id });
     const O = P("جماعة", "loyalists", { type: "khabar", aboutPlayerId: "x", aboutTeam: "agents" });
-    const r = show("انتحاري ينسجن + حبيب + شخصنة عليه", [A, L, S, O], A.id);
+    const r = show("انتحاري ينسجن + حبيب + حقد عليه", [A, L, S, O], A.id);
     const w = (id: string) => r.results.find((x) => x.playerId === id)!.won;
     expect(r.winningTeam).toBe("none");
     expect(w(A.id)).toBe(true); // انسجن بنفسه
@@ -66,11 +66,11 @@ describe("scenarios — who wins and why", () => {
     expect(w(C.id)).toBe(false);
   });
 
-  it("شخصنة: الهدف ينسجن", () => {
+  it("حقد: الهدف ينسجن", () => {
     const T = P("الهدف", "loyalists", { type: "sayda", pair: ["x", "y"], sharedTeam: "loyalists" });
-    const S = P("صاحب_الشخصنة", "agents", { type: "shakhsana", targetId: T.id });
+    const S = P("صاحب_الحقد", "agents", { type: "shakhsana", targetId: T.id });
     const O = P("عميل", "agents", { type: "khabar", aboutPlayerId: "x", aboutTeam: "loyalists" });
-    const r = show("شخصنة والهدف ينسجن", [T, S, O], T.id);
+    const r = show("حقد والهدف ينسجن", [T, S, O], T.id);
     const w = (id: string) => r.results.find((x) => x.playerId === id)!.won;
     expect(w(S.id)).toBe(true); // هدفه انسجن
     expect(w(O.id)).toBe(true); // جماعة انسجن → العملاء فازوا

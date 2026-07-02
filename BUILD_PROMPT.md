@@ -82,9 +82,9 @@ Helpers: `isTelegram`, `isRevealed`, `isConditionalWin` (`["shakhsana","habib","
   - **انتحاري SPOILER:** if the jailed player's card is `intihari`, set `winningTeam="none"` — **no team wins**.
   - Pass 1: `shakhsana` won iff `jailedId!=null && target==jailedId`; `intihari` won iff `jailedId!=null && self==jailedId`; `habib` deferred; **ordinary** won iff `team===winningTeam` (always false when `"none"`, so in a spoiler round every ordinary/team player loses).
   - Pass 2: `habib` won = beloved's won (iterate to resolve chains; on a pure love-cycle fall back to `beloved.team===winningTeam`).
-  - So when an انتحاري is jailed, ONLY the انتحاري wins, **plus** any conditional whose own condition is met (a حبيب who loves him, or a شخصنة that targeted him). Everyone else loses.
+  - So when an انتحاري is jailed, ONLY the انتحاري wins, **plus** any conditional whose own condition is met (a حبيب who loves him, or a حقد that targeted him). Everyone else loses.
   - Tie (`jailedId==null`) → العملاء win. Conditional cards are judged **only** by their card, never by team.
-  - Arabic `reason` strings per outcome (see §11): ordinary spoiler reason, munqalib prefix, win/lose-with-team, شخصنة/انتحاري/حبيب reasons.
+  - Arabic `reason` strings per outcome (see §11): ordinary spoiler reason, munqalib prefix, win/lose-with-team, حقد/انتحاري/حبيب reasons.
 
 ## 7. RNG (`src/game/rng.ts`)
 Seedable **mulberry32** `createRng(seed)`. Provide `randInt(rng,maxExcl)`, `shuffle(arr,rng)` (Fisher–Yates), `pick(arr,rng)`, `pickWeighted(entries,rng)`, `clamp(n,lo,hi)`. The real deal uses a random seed; tests use fixed seeds for determinism.
@@ -108,7 +108,7 @@ Phase router in `App.tsx`. Wrap the active phase in a `key={phase}` `.phase` div
 3. **opsIntro**: centered «ندخل مرحلة العمليات» + note + hold «ابدأ» → operations.
 4. **operations** (per player): a **cover** (`مرّروا الجوال إلى {name}` + operation word + one-line brief; telegrams show «برقية» + «جتك برقية من الراس الكبير 📨» without leaking subtype) with hold **«افتح العملية»**. Then the private content:
    - برقية + صِيدَة/خصمين render inside an **unrolling parchment scroll** (wooden rods + `unroll` keyframe).
-   - صدفة حِرجة: pick a player → show a two-way result to **both** the holder and the chosen.
+   - مواجهة: pick a player → show a two-way result to **both** the holder and the chosen.
    - نقطة تفتيش (eteraf): pick a player → PassGate to that player → reveal the holder's effective team to them (they relay it verbally and may lie).
    - Hold «خلّصت، مرّر للتالي»; last → «خلّصنا — للمجلس» → discussion.
 5. **discussion** = **«مجلس مفتوح»**: a card titled «مجلس مفتوح» + note; then a row per player: **name** + a pill showing the **public** op kind with a small monoline icon (برقية for all telegrams). Hold «ابدأوا التصويت».
@@ -127,15 +127,15 @@ Phase router in `App.tsx`. Wrap the active phase in a `key={phase}` `.phase` div
 - **TeamEmblem**: `<img>` of the team coin (`/logo-agents.png` or `/logo-loyalists.png`); centered via a flex wrapper where needed (the coin img is `display:block`, so DON'T rely on text-align to center it).
 - **CoinFlip**: a 3D coin (`transform-style:preserve-3d`, `perspective`), **front face = العملاء, back face = الجماعة** (`.back{transform:rotateY(180deg)}`). On mount, animate `rotateY` from 0 to `360*5 + (team==="loyalists"?180:0)` over ~2.9s ease-out, then call `onSettle`. Add a soft ground shadow. Reduced-motion: jump straight to the final face. Include a safety timeout fallback in case `transitionend` doesn't fire.
 - **«تم القبض» stamp**: absolutely positioned over the name, rotated ~-15°, maroon border + inset, light-red text, an animated "slam-in" (scale 2.4→1, opacity).
-- **OpIcon**: tiny monoline SVG glyphs (currentColor) per public kind — برقية = sealed envelope+wax, صِيدَة = snare loop with two matching Sadu diamonds, خصمين = two crossed janbiya daggers, صدفة حِرجة = an eye, نقطة تفتيش = a speech bubble.
+- **OpIcon**: tiny monoline SVG glyphs (currentColor) per public kind — برقية = sealed envelope+wax, صِيدَة = snare loop with two matching Sadu diamonds, خصمين = two crossed janbiya daggers, مواجهة = an eye, نقطة تفتيش = a speech bubble.
 - **Briefing telegram**: an aged-paper card with a maroon header band «📨 برقية عاجلة» + a «سري للغاية» tag, the body text, and a footer «من: الراس الكبير» with a round wax seal.
 
 ## 11. Exact copy (use verbatim)
 Labels:
 - `TEAM_LABEL`: loyalists «الجماعة», agents «العملاء». `TEAM_LABEL_LAM`: «للجماعة» / «للعملاء».
 - `TEAM_GOAL`: loyalists «تبون تسجنون عميل», agents «تبون ينسجن بريء».
-- `CARD_LABEL`: khabar «خبر», shakhsana «شخصنة», habib «غرام», munqalib «خائن», intihari «انتحاري», sayda «صِيدَة», khasmain «خصمين», sudfa «صدفة حِرجة», eteraf «نقطة تفتيش».
-- `PUBLIC_LABEL`: telegram «برقية», sayda «صِيدَة», khasmain «خصمين», sudfa «صدفة حِرجة», eteraf «نقطة تفتيش».
+- `CARD_LABEL`: khabar «خبر», shakhsana «حقد», habib «غرام», munqalib «خائن», intihari «انتحاري», sayda «صِيدَة», khasmain «خصمين», sudfa «مواجهة», eteraf «نقطة تفتيش».
+- `PUBLIC_LABEL`: telegram «برقية», sayda «صِيدَة», khasmain «خصمين», sudfa «مواجهة», eteraf «نقطة تفتيش».
 
 Briefing (counts interpolated): «جانا بلاغ إن بينكم خونة… **{agentCount}** من أصل **{n}** عملاء شغّالين مع استخبارات خارجية. / كل واحد بيستلم توجيهه السري: بيعرف جهته ووش المطلوب منه. / عندكم فرصة وحدة بس تسجنون فيها شخص واحد، فلا تخربونها.»
 
@@ -143,13 +143,13 @@ team-reveal goal notes: loyalist «تربح إذا انسجن عميل. خلّك
 
 Private operation copy:
 - خبر: «جاك علم من مصدر موثوق — **{name}** من **{team}**.»
-- شخصنة: «هدفك الوحيد: ورّط **{name}** بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.» نصيحة: «قل إنه جاك خبر إن {name} من العملاء.»
+- حقد: «هدفك الوحيد: ورّط **{name}** بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.» نصيحة: «قل إنه جاك خبر إن {name} من العملاء.»
 - غرام: «فوز مشروط: وقعت في حب **{name}** — ما تفوز إلا إذا هو فاز.» نصيحة: «افزع له وقل إن جاك خبر إن {name} من الجماعة.»
 - خائن: «جحدت {originalTeam} وانضميت {flippedTo بصيغة لـ} — تفوز إذا فاز فريقك الجديد.»
 - انتحاري: «فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.» نصيحة: «اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.»
 - صِيدَة: «صدت **{a}** و **{b}** واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.»
 - خصمين: «**{a}** و **{b}** ضد بعض — بس ما تدري مين مع أي فريق.»
-- صدفة حِرجة: brief «تختار لاعب وتشوفون إذا واحد منكم عميل.» · screen «اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة.» · result line «اعرضوا الجوال لـ {a} و {b} — شوفوها اثنينكم» + outcome: both loyal «اثنينكم جماعة» · both agents «اثنينكم عملاء» · mixed «واحد منكم عميل».
+- مواجهة: brief «تختار لاعب وتشوفون إذا واحد منكم عميل.» · screen «اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة.» · result line «اعرضوا الجوال لـ {a} و {b} — شوفوها اثنينكم» + outcome: both loyal «اثنينكم جماعة» · both agents «اثنينكم عملاء» · mixed «واحد منكم عميل».
 - نقطة تفتيش: brief «توقفك نقطة تفتيش وتكشف فريقك لواحد من اللاعبين.» · screen «عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين يفتّشك ومرّر له الجوال.» · pass note «{name} عند نقطة تفتيش — بيكشف لك فريقه الحقيقي.» · reveal «{name} فريقه الحقيقي:» + team, then «يا {chosen}، بلّغ الطاولة بفريق {name}… وانت بالخيار تصدق أو تكذب.»
 
 Operation cover: telegram brief «جتك برقية من الراس الكبير 📨»; non-telegram uses the per-type brief above. Cover labels «مرّروا الجوال إلى» / «عمليتك» / «افتح العملية».
@@ -159,11 +159,11 @@ Discussion: title «مجلس مفتوح», note «هذي عمليات الطاو
 Voting: «مين ينسجن؟»; «(أنا)»; reveal card «خلّصنا التصويت» + «حطّوا الجوال بالنص واكشفوا النتيجة للطاولة كلها. إذا تعادلت الأصوات، ما أحد ينسجن والعملاء يربحون.» + button «اكشفوا النتيجة».
 
 Results: stamp «تم القبض»; «يشتغل لـ {team}»; button «النتيجة الكاملة»; «كان مع {team}»; «الأصوات»; «{n} صوت/أصوات»; «الفايزين 🏆»; «الخسرانين»; «فازت {team} 🏆»; spoiler «الانتحاري حرق الجولة» + «ما فاز ولا فريق — بس هو اللي كسبها»; tie «تعادل التصويت» / «ما أحد انسجن»; «جولة جديدة بنفس اللاعبين» / «لعبة جديدة من الأول».
-Result reasons: شخصنة win «ربحت: هدفك ({name}) انسجن» / lose «خسرت: هدفك ({name}) ما انسجن»; انتحاري win «ربحت: انت اللي انسجنت» / lose «خسرت: ما انسجنت»; حبيب win «ربحت: حبيبك ({name}) ربح» / lose «خسرت: حبيبك ({name}) خسر»; ordinary win «ربحت مع {team}» / lose «خسرت مع {team}»; munqalib prefix «خنت فريقك وصرت مع {team} — »; spoiler ordinary «خسرت: الانتحاري حرق الجولة على الكل».
+Result reasons: حقد win «ربحت: هدفك ({name}) انسجن» / lose «خسرت: هدفك ({name}) ما انسجن»; انتحاري win «ربحت: انت اللي انسجنت» / lose «خسرت: ما انسجنت»; حبيب win «ربحت: حبيبك ({name}) ربح» / lose «خسرت: حبيبك ({name}) خسر»; ordinary win «ربحت مع {team}» / lose «خسرت مع {team}»; munqalib prefix «خنت فريقك وصرت مع {team} — »; spoiler ordinary «خسرت: الانتحاري حرق الجولة على الكل».
 
 ## 12. Tests (Vitest) — must pass
 - **distribution**: agentCount table; no duplicate card types except خبر; each capped special ≤1; `revealedCount` within `[2, min(4,n-1)]`; info-card truth on EFFECTIVE teams (خبر correct, صِيدَة same team & `sharedTeam` correct, خصمين opposite); munqalib `team===opposite(originalTeam)` and `flippedTo===team`.
-- **winComputation**: `winningTeamFor` cases; ordinary wins iff team matches; munqalib judged by NEW team; شخصنة wins iff target jailed; **انتحاري spoiler** (jailed انتحاري → `winningTeam="none"`, only he/his حبيب/a شخصنة targeting him win, all ordinary lose); حبيب resolves to beloved (chains + love-cycle safe).
+- **winComputation**: `winningTeamFor` cases; ordinary wins iff team matches; munqalib judged by NEW team; حقد wins iff target jailed; **انتحاري spoiler** (jailed انتحاري → `winningTeam="none"`, only he/his حبيب/a حقد targeting him win, all ordinary lose); حبيب resolves to beloved (chains + love-cycle safe).
 - **fuzz**: simulate **3000** randomized full games (n=5..10, seeded) and assert all invariants above hold every game, including the spoiler rule.
 
 ## 13. Acceptance

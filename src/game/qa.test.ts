@@ -21,7 +21,7 @@ interface Game {
 
 function play(n: number, rng: Rng, mode: VoteMode): Game {
   const { players, agentCount } = dealRound(NAMES.slice(0, n), rng);
-  // resolve on-device picks for صدفة/نقطة تفتيش
+  // resolve on-device picks for مواجهة/نقطة تفتيش
   for (const p of players) {
     if (p.card.type === "sudfa" || p.card.type === "eteraf") {
       (p.card as { chosenId: PlayerId }).chosenId = pick(players.filter((o) => o.id !== p.id), rng).id;
@@ -253,7 +253,7 @@ describe("QA — explicit edge cases", () => {
     expect(w(r, "B")).toBe(true);
   });
 
-  it("انتحاري jailed → spoiler; only he + his حبيب + a شخصنة targeting him win", () => {
+  it("انتحاري jailed → spoiler; only he + his حبيب + a حقد targeting him win", () => {
     const su = P("SU", "agents", { type: "intihari" });
     const lover = P("LV", "loyalists", { type: "habib", belovedId: "SU" });
     const grudge = P("GR", "agents", { type: "shakhsana", targetId: "SU" });
@@ -266,7 +266,7 @@ describe("QA — explicit edge cases", () => {
     expect(w(r, "OR")).toBe(false);
   });
 
-  it("شخصنة only wins when its exact target is jailed", () => {
+  it("حقد only wins when its exact target is jailed", () => {
     const t = P("T", "loyalists", { type: "khabar", aboutPlayerId: "S", aboutTeam: "agents" });
     const s = P("S", "agents", { type: "shakhsana", targetId: "T" });
     expect(w(computeResults([t, s], "T"), "S")).toBe(true);

@@ -17,14 +17,14 @@ These were confirmed during design. Anything marked **(ASSUMPTION)** can be flip
 - Agents ≈ one-third (round-to-nearest): 5→2, 6→2, 7→2, 8→3, 9→3, 10→3.
 - Card type is **independent of team** (fair random; agents are no likelier to hold any card).
 - **No card repeats in a round EXCEPT برقية; and the only برقية that repeats is خبر.** Concretely:
-  each of the 4 revealed types (صِيدَة/خصمين/صدفة حِرجة/نقطة تفتيش) ≤1; each special telegram
-  (شخصنة/غرام/خائن/انتحاري) ≤1; **خبر** is unlimited (the filler برقية).
-- Telegram subtype weights (decide WHICH special appears when telegrams are few): خبر 35 · شخصنة 21.5 ·
+  each of the 4 revealed types (صِيدَة/خصمين/مواجهة/نقطة تفتيش) ≤1; each special telegram
+  (حقد/غرام/خائن/انتحاري) ≤1; **خبر** is unlimited (the filler برقية).
+- Telegram subtype weights (decide WHICH special appears when telegrams are few): خبر 35 · حقد 21.5 ·
   غرام 21.5 · خائن 12 · انتحاري 10.
 - **scapegoat = انتحاري (confirmed).** The انتحاري wins by getting *himself* jailed — i.e. he willingly
   takes the blame. **It is a SPOILER:** when the انتحاري is the jailed player, NO team wins the round
   (`winningTeam = "none"`). Only the انتحاري wins — plus any conditional card whose own condition is
-  met (a حبيب in love with him, or a شخصنة that targeted him). Every ordinary/team player loses.
+  met (a حبيب in love with him, or a حقد that targeted him). Every ordinary/team player loses.
 - **المنقلب reveal sequencing:** a player first sees their **original** team in كشف الفرق, then the
   **المنقلب** card in العمليات is the moment they *experience* the flip. Win logic and info-cards use
   the **effective** (post-flip) team.
@@ -82,10 +82,10 @@ game. Mobile-first, **Arabic RTL, Saudi-dialect** copy. Players: **5–10**. One
 ### 2.2 The one-goal rule
 - **Ordinary players** (including **المنقلب** with his new team) win by **their team's** condition.
 - Holders of a **conditional-win card** are measured **ONLY by that card** (team irrelevant):
-  **شخصنة**, **حبيب**, **انتحاري**.
+  **حقد**, **حبيب**, **انتحاري**.
 
 ### 2.3 Cards (each player gets exactly one)
-From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خصمين, صدفة حِرجة, نقطة تفتيش**.
+From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خصمين, مواجهة, نقطة تفتيش**.
 
 > **UI terminology:** the player-facing word for a card is **«عملية»** (operation), not «بطاقة» —
 > e.g. «عمليتك», «افتح العملية», «عمليات الطاولة». Internal code keeps the `card` model name.
@@ -94,7 +94,7 @@ From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خص
 | Subtype | Arabic | Effect | Cap/round |
 |---|---|---|---|
 | khabar | خبر | TRUE info: learn the real team of one other player. Keeps team goal. | **uncapped** (filler) |
-| shakhsana | شخصنة | Conditional: win iff your **system-random target** is jailed. | **≤1** |
+| shakhsana | حقد | Conditional: win iff your **system-random target** is jailed. | **≤1** |
 | habib | **غرام** | Conditional (infatuation): win iff your **system-random beloved** wins (any team). | **≤1** |
 | munqalib | **خائن** | Sleeper agent: flips your affiliation; you become an **ordinary** player of the new team. | **≤1** |
 | intihari | انتحاري | Scapegoat/**spoiler**: win iff **YOU** are the jailed one; jailing him → no team wins (`winningTeam="none"`). | **≤1** |
@@ -103,22 +103,22 @@ From the table's view a card is one of 5 kinds: **برقية, صِيدَة, خص
 > **«غرام»** and **«خائن»**. Every telegram opens with the flavor line **«جتك برقية من الراس الكبير»**.
 > Final Saudi-dialect copy for each card is in §9.7.
 > **No-duplicate rule:** خبر is the ONLY card that can repeat in a round; every other card (the 4 below
-> and شخصنة/غرام/خائن/انتحاري) appears **at most once**.
+> and حقد/غرام/خائن/انتحاري) appears **at most once**.
 
 **B) Revealed-type (table knows the TYPE, not the content). Each appears at most once per round:**
 | Type | Arabic | Effect |
 |---|---|---|
 | sayda | صِيدَة | Privately learn two **other** players share a team (true, but not which team). |
 | khasmain | خصمين | Privately learn two players are on **opposite** teams (true, but not which is which). |
-| sudfa | صدفة حِرجة | Pick a player on-device; **both** privately see a two-way result. |
+| sudfa | مواجهة | Pick a player on-device; **both** privately see a two-way result. |
 | eteraf | نقطة تفتيش | Pick someone; device shows them your real team; they relay it verbally and **may lie**. |
 
-**صدفة حِرجة result** (middle case hides "which"):
+**مواجهة result** (middle case hides "which"):
 both loyalists → «اثنينكم جماعة» · both agents → «اثنينكم عملاء» · mixed → «واحد منكم عميل».
 
 ### 2.4 Choice rules
-- **شخصنة / حبيب** targets are **system-random**.
-- **صدفة حِرجة / نقطة تفتيش** (id `eteraf`) — the holder **chooses** the other player **on-device during
+- **حقد / حبيب** targets are **system-random**.
+- **مواجهة / نقطة تفتيش** (id `eteraf`) — the holder **chooses** the other player **on-device during
   العمليات**; for نقطة تفتيش the phone is handed to the chosen player to view, then passed on.
 
 ### 2.5 خائن (المنقلب) reveal sequencing (important UX)
@@ -140,8 +140,8 @@ The data model stores both `originalTeam` (pre-flip) and `team` (effective, post
   `n − revealedCount` cards are برقيات. (For large n برقيات become the majority — that's fine, برقية is
   the repeatable filler.)
 - **Revealed cards** are drawn **without replacement** (distinct) from the 4 types.
-- **Telegram subtypes:** weighted draw (خبر 35 · شخصنة 21.5 · غرام 21.5 · خائن 12 · انتحاري 10), but each
-  of شخصنة/غرام/خائن/انتحاري is **capped at 1** (a duplicate is re-rolled). **خبر is uncapped** and fills
+- **Telegram subtypes:** weighted draw (خبر 35 · حقد 21.5 · غرام 21.5 · خائن 12 · انتحاري 10), but each
+  of حقد/غرام/خائن/انتحاري is **capped at 1** (a duplicate is re-rolled). **خبر is uncapped** and fills
   the rest, so it's the only card that can repeat in a round.
 
 ---
@@ -191,7 +191,7 @@ a **hold-to-continue** button (~1 s).
 cards still resolve by their own condition.
 
 `computeResults` order (matters):
-1. **شخصنة** — win iff `jailed != null && target == jailed`.
+1. **حقد** — win iff `jailed != null && target == jailed`.
 2. **انتحاري** — win iff `jailed != null && self == jailed`.
 3. **Ordinary/team** (khabar, munqalib, sayda, khasmain, sudfa, eteraf) — win iff `team == winningTeam`
    (effective, post-flip team; always loses in a spoiler round since `winningTeam == "none"`).
@@ -201,10 +201,10 @@ cards still resolve by their own condition.
 
 ## 6. Implementation quirks (code-accurate notes)
 
-1. **No card repeats except خبر.** The 4 revealed types are drawn distinct; شخصنة/غرام/خائن/انتحاري are
+1. **No card repeats except خبر.** The 4 revealed types are drawn distinct; حقد/غرام/خائن/انتحاري are
    each capped at 1 (re-roll on duplicate); خبر is the uncapped filler برقية. `revealedCount` is capped at 4.
 2. **Self-voting allowed** (voting grid includes the voter, labeled «أنا»).
-3. **A tie makes شخصنة AND انتحاري lose** (`jailed == null` forces their flag false). On a tie only
+3. **A tie makes حقد AND انتحاري lose** (`jailed == null` forces their flag false). On a tie only
    ordinary العملاء (and حبيب whose beloved is an agent) win.
 4. **خصمين may include the holder** if a team has only the holder after a flip (prefers two OTHERS first).
 5. **حبيب is never judged by team** in pass 1; even a love-cycle uses the beloved's team outcome.
@@ -374,7 +374,7 @@ export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 10;
 export function agentCountFor(n: number){ return Math.round(n/3); }
 
-// خبر 35 · شخصنة 21.5 · حبيب 21.5 · المنقلب 12 · انتحاري 10
+// خبر 35 · حقد 21.5 · حبيب 21.5 · المنقلب 12 · انتحاري 10
 const TELEGRAM_WEIGHTS: [TelegramCardType, number][] = [
   ["khabar",35],["shakhsana",21.5],["habib",21.5],["munqalib",12],["intihari",10],
 ];
@@ -502,8 +502,8 @@ export const TEAM_LABEL: Record<Team,string> = { loyalists:"الجماعة", age
 export const TEAM_LABEL_LAM: Record<Team,string> = { loyalists:"للجماعة", agents:"للعملاء" }; // لـ + ال → لل
 export const TEAM_GOAL: Record<Team,string> = { loyalists:"تبون تسجنون عميل", agents:"تبون ينسجن بريء" };
 // internal ids stable; display: habib→«غرام», munqalib→«خائن»
-export const CARD_LABEL: Record<CardType,string> = { khabar:"خبر", shakhsana:"شخصنة", habib:"غرام", munqalib:"خائن", intihari:"انتحاري", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش" };
-export const PUBLIC_LABEL: Record<PublicCardKind,string> = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش" };
+export const CARD_LABEL: Record<CardType,string> = { khabar:"خبر", shakhsana:"حقد", habib:"غرام", munqalib:"خائن", intihari:"انتحاري", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"مواجهة", eteraf:"نقطة تفتيش" };
+export const PUBLIC_LABEL: Record<PublicCardKind,string> = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"مواجهة", eteraf:"نقطة تفتيش" };
 export function sudfaResult(a: Team, b: Team){ if(a==="loyalists"&&b==="loyalists")return"اثنينكم جماعة"; if(a==="agents"&&b==="agents")return"اثنينكم عملاء"; return"واحد منكم عميل"; }
 ```
 
@@ -582,7 +582,7 @@ shows the card TYPE (telegrams → «برقية», revealed → its name) + a on
 (`REVEALED_BRIEF` for revealed; «جتك برقية من الراس الكبير» for telegrams) and a «افتح العملية» button.
 Opening reveals the private content **on an old parchment scroll that unrolls** (`.scroll` = two wooden
 `.rod`s + a `.paper` with the `@keyframes unroll` animation): the subtype heading + body (+ «نصيحة» for
-conditional cards). The same scroll wraps the صدفة حِرجة result. The
+conditional cards). The same scroll wraps the مواجهة result. The
 **خائن** card is the flip reveal: «جحدت {originalTeam} وانضميت {LAM(flippedTo)} — تفوز إذا فاز فريقك
 الجديد.»
 ```tsx
@@ -594,7 +594,7 @@ const REVEALED_BRIEF = {
 };
 ```
 Interactive:
-- **صدفة حِرجة:** holder picks a player → both view `sudfaResult(holder.team, chosen.team)`.
+- **مواجهة:** holder picks a player → both view `sudfaResult(holder.team, chosen.team)`.
 - **نقطة تفتيش (id `eteraf`):** holder picks → pass phone to chosen → show chosen the holder's **effective**
   team → chosen relays verbally (may lie).
 Private card texts (final Saudi dialect). Every telegram opens with the flavor line
@@ -602,7 +602,7 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
 ```
 خبر (telegram):
    "جاك علم من مصدر موثوق — {X} من {TEAM}."
-شخصنة (telegram, conditional):
+حقد (telegram, conditional):
    "هدفك الوحيد: ورّط {X} بأي طريقة. إذا انسجن هو تفوز، وإذا انسجن غيره تخسر حتى لو فاز فريقك."
    نصيحة: "قل إنه جاك خبر إن {X} من العملاء."
 غرام (telegram, conditional; internal id habib):
@@ -617,7 +617,7 @@ Private card texts (final Saudi dialect). Every telegram opens with the flavor l
    "صدت {X} و {Y} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق."
 خصمين (revealed):
    "{X} و {Y} ضد بعض — بس ما تدري مين مع أي فريق."
-صدفة حِرجة (revealed, pick): "اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة."
+مواجهة (revealed, pick): "اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة."
 نقطة تفتيش (revealed, pick): "عند نقطة التفتيش لازم تكشف فريقك الحقيقي لواحد. اختر مين يفتّشك ومرّر له الجوال."
 ```
 The table publicly sees every telegram as **«برقية»**; the holder sees the subtype above.
@@ -660,7 +660,7 @@ motion jumps to the final face; a safety timeout fires `onSettle` if `transition
 by team; centered via a flex wrapper (the coin is `display:block`). `Emblems` = both coins + names (briefing).
 
 **`OpIcon.tsx`** — tiny monoline `currentColor` SVG glyphs per public kind: برقية = sealed envelope+wax ·
-صِيدَة = snare loop with two matching Sadu diamonds · خصمين = crossed janبية daggers · صدفة حِرجة = an eye ·
+صِيدَة = snare loop with two matching Sadu diamonds · خصمين = crossed janبية daggers · مواجهة = an eye ·
 نقطة تفتيش = a speech bubble.
 
 > **No avatars.** An earlier initials-disc `Avatar` was removed; rows/choices/chips show the **name alone**.
@@ -718,7 +718,7 @@ overflow on any screen; tap targets ≥44px.
 - **no duplicates except خبر:** every card type appears **≤1 per round** except خبر (which may repeat);
   conditional-win cards are a minority.
 - win: agent jailed→الجماعة, loyalist jailed→العملاء, tie→العملاء; المنقلب judged by NEW team;
-  شخصنة wins iff target jailed; انتحاري wins iff self jailed; حبيب wins iff beloved wins (chains; cycle safe).
+  حقد wins iff target jailed; انتحاري wins iff self jailed; حبيب wins iff beloved wins (chains; cycle safe).
 - **انتحاري spoiler:** if the jailed player is an انتحاري, `winningTeam="none"` and every ordinary/team
   player loses; only the انتحاري (and any conditional whose own condition is met) wins.
 - **Custom agent count:** `dealRound(..., a)` yields exactly `a` original agents for every `a∈[1,n-1]`,
@@ -774,9 +774,9 @@ Hold «خلّصت، مرّر للتالي» → `nextReveal` increments `revealI
 
 **العمليات (per player).** Two-tap: a **cover** (pass + operation word + brief; telegrams hide the subtype as
 «برقية») → hold «افتح العملية» → private content on an unrolling **parchment scroll**:
-- برقية subtypes (خبر/شخصنة/غرام/خائن/انتحاري) + صِيدَة/خصمين just display text; the **خائن** card is where the
+- برقية subtypes (خبر/حقد/غرام/خائن/انتحاري) + صِيدَة/خصمين just display text; the **خائن** card is where the
   sleeper *experiences* the flip.
-- **صدفة حِرجة:** holder picks a player (`setSudfa`) → both see `sudfaResult(holder.team, chosen.team)`.
+- **مواجهة:** holder picks a player (`setSudfa`) → both see `sudfaResult(holder.team, chosen.team)`.
 - **نقطة تفتيش:** holder picks (`setEteraf`) → `PassGate` to that player → shows them the holder's effective
   team (they relay it aloud, may lie).
 Hold next → `nextOp`; last player → `phase:"discussion"`.
@@ -808,7 +808,7 @@ agent count**; «لعبة جديدة من الأول» returns to `names`.
   coins on results; coin on team reveal (centered, large, no colored bar).
 - **Removed avatars** (names only). Added **monoline op-icons**, carved-wood surfaces, phase transitions,
   briefing-as-telegram, focus rings + reduced-motion.
-- **شخصنة copy** reworded to «هدفك الوحيد: ورّط {X} … إذا انسجن غيره تخسر حتى لو فاز فريقك».
+- **حقد copy** reworded to «هدفك الوحيد: ورّط {X} … إذا انسجن غيره تخسر حتى لو فاز فريقك».
 - **انتحاري spoiler** finalized; **empty-winners** note added.
 - **Host agent-count stepper** + `dealRound` override + **المنقلب singleton guard**.
 - **Duplicate-name block** on setup. Phone-verified; standalone kept in sync.

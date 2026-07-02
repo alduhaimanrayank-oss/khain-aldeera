@@ -20,7 +20,7 @@ function simulateGame(n: number, rng: Rng): GameLog {
   const names = NAMES_POOL.slice(0, n);
   const { players, agentCount } = dealRound(names, rng);
 
-  // Resolve on-device choices for صدفة حِرجة / اعتراف.
+  // Resolve on-device choices for مواجهة / اعتراف.
   for (const p of players) {
     if (p.card.type === "sudfa" || p.card.type === "eteraf") {
       const others = players.filter((o) => o.id !== p.id);

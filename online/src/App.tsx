@@ -49,7 +49,7 @@ function RulesIcon() {
 
 // monoline glyphs for the public operations — each drawn to match its NAME:
 // برقية = wax-sealed letter · صِيدَة = camera (لقطتهم) · خصمين = crossed janbiya
-// daggers · صدفة حِرجة = two arrows colliding by chance · نقطة تفتيش = police
+// daggers · مواجهة = two arrows colliding by chance · نقطة تفتيش = police
 // badge (shield + star). Single color (currentColor) throughout; depth comes
 // only from low-opacity fills of the same color.
 function OpGlyph({ kind, size = 34 }: { kind: PublicCardKind; size?: number }) {
@@ -172,14 +172,14 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
 const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { name: string; desc: string }[] }[] = [
   { kind: "telegram", name: "برقية", desc: "رسالة مختومة — نوعها مخفي عن الطاولة، وتكون وحدة من هذي:", subs: [
     { name: "خبر", desc: "معلومة صادقة عن فريق لاعب ثاني." },
-    { name: "شخصنة", desc: "تفوز فقط إذا انسجن هدفك — حتى لو خسر فريقك." },
+    { name: "حقد", desc: "تفوز فقط إذا انسجن هدفك — حتى لو خسر فريقك." },
     { name: "غرام", desc: "تفوز فقط إذا فاز اللي وقعت في حبه." },
     { name: "الخائن", desc: "تنقلب للفريق الثاني وتفوز معه." },
     { name: "انتحاري", desc: "تفوز فقط إذا انت انسجنت — وتحرق الجولة على الكل." },
   ]},
   { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق — بدون ما تعرف أي فريق." },
   { kind: "khasmain", name: "خصمين", desc: "تعرف إن لاعبين اثنين (غيرك) ضد بعض." },
-  { kind: "sudfa", name: "صدفة حِرجة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
+  { kind: "sudfa", name: "مواجهة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
   { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية — والطاولة تعرف مين بلّغت." },
 ];
 
@@ -224,7 +224,7 @@ function RulesPanel({ onClose }: { onClose: () => void }) {
     "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها المجلس المفتوح، بعدها تصويت سري.",
     "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",
     "التعادل ما يسجن أحد — ويفوز العملاء.",
-    "أصحاب البطاقات الشرطية (شخصنة، غرام، انتحاري) يُحكمون ببطاقتهم فقط، مو بفريقهم.",
+    "أصحاب البطاقات الشرطية (حقد، غرام، انتحاري) يُحكمون ببطاقتهم فقط، مو بفريقهم.",
     "الانتحاري إذا انسجن يحرق الجولة — ولا أحد يفوز غيره.",
     "الخائن ينقلب وسط العمليات ويفوز مع فريقه الجديد.",
   ];
@@ -502,12 +502,12 @@ function IncomingMessage({ v }: { v: View }) {
   );
 }
 
-// صدفة حِرجة — you + the holder share the same screen; BOTH confirm before the turn moves on
+// مواجهة — you + the holder share the same screen; BOTH confirm before the turn moves on
 function SharedScreen({ v }: { v: View }) {
   const s = v.sharedResult!;
   return (
     <>
-      <div className="op-title anim-pop">صدفة حِرجة</div>
+      <div className="op-title anim-pop">مواجهة</div>
       <SudfaPanel withName={s.with} text={s.text} acked={!!s.youAcked} />
     </>
   );

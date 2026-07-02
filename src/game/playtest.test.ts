@@ -47,7 +47,7 @@ function transcript(n: number, agents: number | undefined, rng: Rng, print: bool
         claim(c.aboutPlayerId, c.aboutTeam);
         break;
       case "shakhsana":
-        desc = `شخصنة → ورّط ${name(c.targetId)}`;
+        desc = `حقد → ورّط ${name(c.targetId)}`;
         if (c.targetId === p.id) flags.selfRef++;
         break;
       case "habib":
@@ -78,7 +78,7 @@ function transcript(n: number, agents: number | undefined, rng: Rng, print: bool
       }
       case "sudfa": {
         const ch = byId(c.chosenId!);
-        desc = `صدفة → اختار ${ch.name} ⇒ «${sudfaResult(p.team, ch.team)}»`;
+        desc = `مواجهة → اختار ${ch.name} ⇒ «${sudfaResult(p.team, ch.team)}»`;
         if (c.chosenId === p.id) flags.selfRef++;
         break;
       }

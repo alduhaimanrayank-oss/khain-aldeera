@@ -16,10 +16,10 @@ export interface CardView {
   title: string; // e.g. «خبر», «نقطة تفتيش»
   body: string; // resolved Saudi-dialect description
   advice?: string;
-  needsPick?: boolean; // صدفة / نقطة تفتيش
+  needsPick?: boolean; // مواجهة / نقطة تفتيش
   pickedName?: string;
   result?: string; // private result after picking (or being targeted)
-  acked?: boolean; // صدفة: this player already confirmed the shared screen
+  acked?: boolean; // مواجهة: this player already confirmed the shared screen
   teamLogo?: Team; // show this team's coin when the content reveals a team (خبر / منقلب)
 }
 
@@ -58,7 +58,7 @@ export interface View {
   turn?: { currentName: string; mine: boolean; index: number; total: number; publicKind: PublicCardKind; publicLabel: string; publicDesc: string; targetName?: string };
   myCard?: CardView; // present only on YOUR turn
   incomingMessage?: { from: string; team: Team }; // نقطة تفتيش: a private message to you (open → close)
-  sharedResult?: { with: string; text: string; youAcked?: boolean }; // صدفة حِرجة: you + the holder see the same result (both confirm)
+  sharedResult?: { with: string; text: string; youAcked?: boolean }; // مواجهة: you + the holder see the same result (both confirm)
 
   // discussion (public board)
   board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string; detail?: string }[]; // detail: e.g. نقطة تفتيش «بلّغ فلان» (public)

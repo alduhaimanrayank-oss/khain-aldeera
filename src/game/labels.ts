@@ -22,13 +22,13 @@ export const TEAM_GOAL: Record<Team, string> = {
  */
 export const CARD_LABEL: Record<CardType, string> = {
   khabar: "خبر",
-  shakhsana: "شخصنة",
+  shakhsana: "حقد",
   habib: "غرام",
   munqalib: "خائن",
   intihari: "انتحاري",
   sayda: "صِيدَة",
   khasmain: "خصمين",
-  sudfa: "صدفة حِرجة",
+  sudfa: "مواجهة",
   eteraf: "نقطة تفتيش",
 };
 
@@ -37,7 +37,7 @@ export const PUBLIC_LABEL: Record<PublicCardKind, string> = {
   telegram: "برقية",
   sayda: "صِيدَة",
   khasmain: "خصمين",
-  sudfa: "صدفة حِرجة",
+  sudfa: "مواجهة",
   eteraf: "نقطة تفتيش",
 };
 
@@ -50,7 +50,7 @@ export const PUBLIC_ICON: Record<PublicCardKind, string> = {
   eteraf: "🗣️",
 };
 
-/** Two-way result for صدفة حِرجة based on the two teams involved. */
+/** Two-way result for مواجهة based on the two teams involved. */
 export function sudfaResult(a: Team, b: Team): string {
   if (a === "loyalists" && b === "loyalists") return "اثنينكم جماعة";
   if (a === "agents" && b === "agents") return "اثنينكم عملاء";

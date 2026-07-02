@@ -1,4 +1,4 @@
-// Verifies the four fixes: rejoin-by-name, صدفة pick visibility, خبر post-flip
+// Verifies the four fixes: rejoin-by-name, مواجهة pick visibility, خبر post-flip
 // truth, and the flip-aware «اعرض فريقي» peek.
 import { Room } from "./room.ts";
 import type { Player } from "../../src/types";
@@ -9,7 +9,7 @@ const check = (label: string, cond: boolean, got?: string) => {
   if (!cond) fails++;
 };
 
-// ---------- Part A: crafted room (خبر / صدفة / peek / board) ----------
+// ---------- Part A: crafted room (خبر / مواجهة / peek / board) ----------
 {
   const r = new Room(new Set(), "أول");
   for (const nm of ["منقلبنا", "صدفتي", "رابع", "خامس"]) r.addPlayer(nm);
@@ -28,10 +28,10 @@ const check = (label: string, cond: boolean, got?: string) => {
   const kb = r.viewFor(r.seats[0].id).myCard!;
   check("خبر قبل الانقلاب يعطي الفريق الجديد (العملاء)", kb.body.includes("العملاء") && kb.teamLogo === "agents", kb.body);
 
-  // صدفة stays TIME-AWARE: picking the منقلب before his turn compares original teams
+  // مواجهة stays TIME-AWARE: picking the منقلب before his turn compares original teams
   r.order = [2, 1, 0, 3, 4]; r.turn = 0; r.picks.set(2, 1);
   const sd = r.viewFor(r.seats[2].id).myCard!;
-  check("صدفة قبل الانقلاب: اثنينكم جماعة (تبقى لحظية)", !!sd.result?.includes("اثنينكم جماعة"), sd.result ?? "?");
+  check("مواجهة قبل الانقلاب: اثنينكم جماعة (تبقى لحظية)", !!sd.result?.includes("اثنينكم جماعة"), sd.result ?? "?");
 
   // peek: BEFORE the منقلب's turn ends → original team, not flipped
   let v1 = r.viewFor(r.seats[1].id);
@@ -42,10 +42,10 @@ const check = (label: string, cond: boolean, got?: string) => {
   v1 = r.viewFor(r.seats[1].id);
   check("البيك بعد دوره: العملاء + flipped بدون زملاء", v1.myTeam === "agents" && v1.flipped === true && v1.teammates === undefined);
 
-  // discussion: board shows صدفة pairing publicly
+  // discussion: board shows مواجهة pairing publicly
   r.phase = "discussion";
   const board = r.viewFor(r.seats[0].id).board!;
-  check("المجلس: «صدفة مع منقلبنا»", board[2].detail === "صدفة مع منقلبنا", board[2].detail);
+  check("المجلس: «مواجهة مع منقلبنا»", board[2].detail === "مواجهة مع منقلبنا", board[2].detail);
   v1 = r.viewFor(r.seats[1].id);
   check("البيك في المجلس: flipped", v1.myTeam === "agents" && v1.flipped === true);
 }

@@ -32,8 +32,8 @@
 - **الرمز:** خنجران (جنبية) متقاطعان، أو كبشان نجديان يتناطحان — وجهان متعاكسان.
 - **PROMPT:** `Two curved Arabian janbiya daggers crossed against each other in mirror symmetry, blades opposing, signifying two adversaries on opposite sides. One dagger maroon, the other palm green.`
 
-### 4) صدفة حِرجة — `sudfa`
-- **تمثّل:** صدفة تكشف إذا واحد منكم عميل — لحظة مكشوفة محرجة.
+### 4) مواجهة — `sudfa`
+- **تمثّل:** مواجهة تكشف إذا واحد منكم عميل — لحظة مكشوفة محرجة.
 - **الرمز:** طريقان متقاطعان (أثر أقدام) فوقهما عين منتبهة تفتح فجأة — تقاطع غير متوقّع يكشف الحقيقة.
 - **PROMPT:** `Two footprint trails crossing at a single point, with a single watchful eye opening just above the crossing. It reads as an awkward, revealing coincidence. Eye iris in maroon, trails in palm green.`
 
@@ -51,7 +51,7 @@
 - **الرمز:** ورقة مفتوحة صغيرة فوقها عين/علامة تثبّت الخبر — معلومة مؤكدة من مصدر موثوق.
 - **PROMPT:** `A small open scroll with a single clear verified mark and a tiny eye above it, signifying a true, trustworthy piece of intel. Scroll in sand tone with palm-green text-lines, the verified mark in maroon.`
 
-### 7) شخصنة — `shakhsana`
+### 7) حقد — `shakhsana`
 - **تمثّل:** حقد شخصي على لاعب معيّن — ما تفوز إلا إذا انسجن هو.
 - **الرمز:** يد تشير باتهام نحو شخص محدّد، وفوقه شعلة غضب صغيرة — عداوة شخصية.
 - **PROMPT:** `A pointing accusing hand aimed at a single marked silhouette, with a small angry flame above the target, signifying a personal grudge. Hand in maroon, target silhouette and flame in palm green.`

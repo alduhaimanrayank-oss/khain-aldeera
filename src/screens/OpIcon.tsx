@@ -61,7 +61,7 @@ const GLYPH: Record<PublicCardKind, ReactNode> = {
       <circle cx="20.1" cy="19.9" r="1.15" fill="currentColor" stroke="none" opacity="0.85" />
     </>
   ),
-  // صدفة حِرجة — two arrows colliding head-on in a spark: a critical chance encounter
+  // مواجهة — two arrows colliding head-on in a spark: a critical chance encounter
   sudfa: (
     <>
       <path d="M2.2 12 H7.6" />

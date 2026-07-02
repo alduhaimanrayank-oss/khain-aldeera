@@ -19,7 +19,7 @@ export function winningTeamFor(
 
 /**
  * Compute win/lose for every player.
- * Order matters: شخصنة & انتحاري first, then ordinary/team, then حبيب last
+ * Order matters: حقد & انتحاري first, then ordinary/team, then حبيب last
  * (حبيب depends on whether the beloved won).
  */
 export function computeResults(
@@ -42,7 +42,7 @@ export function computeResults(
     return flipped + (w ? `ربحت مع ${team}` : `خسرت مع ${team}`);
   };
 
-  // ---- Pass 1: conditional (شخصنة، انتحاري) + ordinary/team players ----
+  // ---- Pass 1: conditional (حقد، انتحاري) + ordinary/team players ----
   for (const p of players) {
     const c = p.card;
     if (c.type === "shakhsana") {

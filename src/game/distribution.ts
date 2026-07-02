@@ -22,7 +22,7 @@ export function agentCountFor(n: number): number {
  * independently with these weights (reroll of capped duplicates slightly
  * favours خبر, so the weights are tuned against a 200k-deal simulation).
  * Per-PLAYER odds at 5 players:
- *   خبر ~21% · شخصنة 5% · غرام 5% · المنقلب 2% · انتحاري 2%
+ *   خبر ~21% · حقد 5% · غرام 5% · المنقلب 2% · انتحاري 2%
  */
 const TELEGRAM_WEIGHTS: [TelegramCardType, number][] = [
   ["khabar", 58.5],
@@ -52,7 +52,7 @@ function revealedCount(n: number, rng: Rng): number {
 /**
  * Draw each telegram subtype by TELEGRAM_WEIGHTS, but allow at most ONE of each
  * capped type (المنقلب/انتحاري/حبيب) per round: a duplicate of a capped type is
- * re-rolled until a non-duplicate appears (خبر/شخصنة are always available).
+ * re-rolled until a non-duplicate appears (خبر/حقد are always available).
  */
 function buildTelegramTypes(count: number, rng: Rng): TelegramCardType[] {
   const out: TelegramCardType[] = [];

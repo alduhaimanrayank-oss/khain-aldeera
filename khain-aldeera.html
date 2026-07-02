@@ -190,10 +190,10 @@ const TEAM_LABEL = { loyalists: "الجماعة", agents: "العملاء" };
 const TEAM_LABEL_LAM = { loyalists: "للجماعة", agents: "للعملاء" };
 const TEAM_GOAL  = { loyalists: "تبون تسجنون عميل", agents: "تبون ينسجن بريء" };
 const CARD_LABEL = {
-  khabar:"خبر", shakhsana:"شخصنة", habib:"غرام", munqalib:"خائن", intihari:"انتحاري",
-  sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش"
+  khabar:"خبر", shakhsana:"حقد", habib:"غرام", munqalib:"خائن", intihari:"انتحاري",
+  sayda:"صِيدَة", khasmain:"خصمين", sudfa:"مواجهة", eteraf:"نقطة تفتيش"
 };
-const PUBLIC_LABEL = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"صدفة حِرجة", eteraf:"نقطة تفتيش" };
+const PUBLIC_LABEL = { telegram:"برقية", sayda:"صِيدَة", khasmain:"خصمين", sudfa:"مواجهة", eteraf:"نقطة تفتيش" };
 const PUBLIC_ICON = { telegram:"📨", sayda:"🪤", khasmain:"⚔️", sudfa:"👁️", eteraf:"🗣️" };
 function opIcon(k){
   const g={
@@ -553,7 +553,7 @@ function operationsScreen(){
 
   if (p.card.type==="sudfa"){
     if (UI.interaction!=="sudfaResult")
-      return `<div class="col" style="flex:1">${nameLine}<div class="card col"><div class="big">صدفة حِرجة</div><div class="note">اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة.</div></div>${grid("sudfaPick")}</div>`;
+      return `<div class="col" style="flex:1">${nameLine}<div class="card col"><div class="big">مواجهة</div><div class="note">اختر لاعب من اللاعبين عشان تشوفون إذا واحد منكم عميل. انت واللي تختاره بس اللي تشوفون الشاشة.</div></div>${grid("sudfaPick")}</div>`;
     const chosen = G.players.find(x=>x.id===p.card.chosenId);
     return `<div class="col" style="flex:1">${nameLine}<div class="scroll"><div class="rod"></div><div class="paper"><div class="note" style="text-align:center">اعرضوا الجوال لـ ${esc(p.name)} و ${esc(chosen.name)} — شوفوها اثنينكم</div><div class="big" style="text-align:center;font-size:26px;margin-top:8px">${sudfaResult(p.team,chosen.team)}</div></div><div class="rod"></div></div>${nextBtn}</div>`;
   }
@@ -575,7 +575,7 @@ function privateCard(p){
   const c = p.card;
   switch(c.type){
     case "khabar":   return `<div class="big">خبر</div><div class="note">جاك علم من مصدر موثوق — <b>${esc(gName(c.aboutPlayerId))}</b> من <b>${TEAM_LABEL[c.aboutTeam]}</b>.</div>`;
-    case "shakhsana":return `<div class="big">شخصنة</div><div class="note">هدفك الوحيد: ورّط <b>${esc(gName(c.targetId))}</b> بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.</div>${advice(`قل إنه جاك خبر إن ${esc(gName(c.targetId))} من العملاء.`)}`;
+    case "shakhsana":return `<div class="big">حقد</div><div class="note">هدفك الوحيد: ورّط <b>${esc(gName(c.targetId))}</b> بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.</div>${advice(`قل إنه جاك خبر إن ${esc(gName(c.targetId))} من العملاء.`)}`;
     case "habib":    return `<div class="big">غرام</div><div class="note">فوز مشروط: وقعت في حب <b>${esc(gName(c.belovedId))}</b> — ما تفوز إلا إذا هو فاز.</div>${advice(`افزع له وقل إن جاك خبر إن ${esc(gName(c.belovedId))} من الجماعة.`)}`;
     case "munqalib": return `<div class="big">خائن</div><div class="note">جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[c.flippedTo]} — تفوز إذا فاز فريقك الجديد.</div>`;
     case "intihari": return `<div class="big">انتحاري</div><div class="note">فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.</div>${advice("اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.")}`;
