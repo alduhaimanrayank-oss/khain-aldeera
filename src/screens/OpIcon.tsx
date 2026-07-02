@@ -26,48 +26,64 @@ export function OpIcon({ kind, size = 18 }: { kind: PublicCardKind; size?: numbe
 }
 
 const GLYPH: Record<PublicCardKind, ReactNode> = {
-  // برقية — a sealed letter closed with a wax stamp
+  // برقية — a letter closed with a star-impressed wax seal
   telegram: (
     <>
-      <rect x="3.3" y="6" width="17.4" height="12.6" rx="1.8" />
-      <path d="M3.6 7 L12 12.8 L20.4 7" />
-      <circle cx="12" cy="15.6" r="2.3" fill="currentColor" stroke="none" opacity="0.85" />
+      <rect x="2.8" y="5" width="18.4" height="14" rx="1.8" />
+      <path d="M3.2 6.4 L12 13 L20.8 6.4" />
+      <circle cx="12" cy="14.4" r="2.8" fill="currentColor" opacity="0.22" />
+      <circle cx="12" cy="14.4" r="2.8" />
+      <path d="M12 12.9 L12.45 13.95 L13.5 14.4 L12.45 14.85 L12 15.9 L11.55 14.85 L10.5 14.4 L11.55 13.95 Z" fill="currentColor" stroke="none" opacity="0.9" />
     </>
   ),
-  // صِيدَة — a snare loop binding two matching Sadu diamonds (two of the same kind, caught)
+  // صِيدَة — a hanging snare (rope + knot) with two matching Sadu diamonds caught inside
   sayda: (
     <>
-      <path d="M12 3.2 C6.3 3.2 3.2 7 3.2 11 C3.2 15.8 7 19.4 12 19.4 C17 19.4 20.8 15.8 20.8 11 C20.8 7 17.7 3.2 12 3.2 Z" />
-      <path d="M12 19.4 L12 22.4" />
-      <path d="M8.6 11 L9.9 9 L11.2 11 L9.9 13 Z" fill="currentColor" stroke="none" opacity="0.55" />
-      <path d="M12.8 11 L14.1 9 L15.4 11 L14.1 13 Z" fill="currentColor" stroke="none" opacity="0.55" />
+      <path d="M12 1.6 V4.4" />
+      <path d="M12 4.4 C10.4 4.7 10.4 6.5 12 6.7 C13.6 6.9 13.6 4.7 12 4.4" />
+      <circle cx="12" cy="13.6" r="6.9" />
+      <path d="M8.3 13.6 L9.85 11.5 L11.4 13.6 L9.85 15.7 Z" fill="currentColor" stroke="none" opacity="0.55" />
+      <path d="M12.6 13.6 L14.15 11.5 L15.7 13.6 L14.15 15.7 Z" fill="currentColor" stroke="none" opacity="0.55" />
     </>
   ),
-  // خصمين — two crossed curved janbiya daggers (opposing sides)
+  // خصمين — two crossed janbiya daggers, each with crossguard, handle and pommel
   khasmain: (
     <>
-      <path d="M19.6 4.6 C14 6 9.6 9.8 5.2 18.4" />
-      <path d="M5.2 18.4 L3.6 20.4" />
-      <path d="M4.4 4.6 C10 6 14.4 9.8 18.8 18.4" />
-      <path d="M18.8 18.4 L20.4 20.4" />
-      <circle cx="3.6" cy="20.6" r="1" fill="currentColor" stroke="none" opacity="0.8" />
-      <circle cx="20.4" cy="20.6" r="1" fill="currentColor" stroke="none" opacity="0.8" />
+      <path d="M19.9 4.1 C14.8 6.2 10.6 10.4 7.4 16.2" />
+      <path d="M19.9 4.1 C18.4 8.6 15.9 12.6 11.9 16.9" opacity="0.45" />
+      <path d="M5.6 15.1 L9.2 18.7" />
+      <path d="M6.6 19.6 L4.4 17.4" />
+      <circle cx="3.9" cy="19.9" r="1.15" fill="currentColor" stroke="none" opacity="0.85" />
+      <path d="M4.1 4.1 C9.2 6.2 13.4 10.4 16.6 16.2" />
+      <path d="M4.1 4.1 C5.6 8.6 8.1 12.6 12.1 16.9" opacity="0.45" />
+      <path d="M18.4 15.1 L14.8 18.7" />
+      <path d="M17.4 19.6 L19.6 17.4" />
+      <circle cx="20.1" cy="19.9" r="1.15" fill="currentColor" stroke="none" opacity="0.85" />
     </>
   ),
-  // صدفة حِرجة — a watchful eye that uncovers the truth
+  // صدفة حِرجة — two arrows colliding head-on in a spark: a critical chance encounter
   sudfa: (
     <>
-      <path d="M2.4 12 C6 6.6 18 6.6 21.6 12 C18 17.4 6 17.4 2.4 12 Z" />
-      <circle cx="12" cy="12" r="3.1" />
-      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+      <path d="M2.2 12 H7.6" />
+      <path d="M5.8 9.9 L8 12 L5.8 14.1" />
+      <path d="M21.8 12 H16.4" />
+      <path d="M18.2 9.9 L16 12 L18.2 14.1" />
+      <path d="M12 6.6 L13.15 10.3 L16.6 12 L13.15 13.7 L12 17.4 L10.85 13.7 L7.4 12 L10.85 10.3 Z" fill="currentColor" opacity="0.28" />
+      <path d="M12 6.6 L13.15 10.3 L16.6 12 L13.15 13.7 L12 17.4 L10.85 13.7 L7.4 12 L10.85 10.3 Z" />
     </>
   ),
-  // اعتراف — a speech bubble: confessing your side to someone
+  // نقطة تفتيش — a checkpoint boom barrier: striped arm on a pivot post
   eteraf: (
     <>
-      <path d="M4 5.6 H20 A1.9 1.9 0 0 1 21.9 7.5 V14.5 A1.9 1.9 0 0 1 20 16.4 H11.4 L7 20.4 V16.4 H4 A1.9 1.9 0 0 1 2.1 14.5 V7.5 A1.9 1.9 0 0 1 4 5.6 Z" />
-      <path d="M7.4 10 H16.6" opacity="0.7" />
-      <path d="M7.4 13 H12.6" opacity="0.7" />
+      <rect x="5.8" y="7.3" width="15.6" height="2.1" rx="1.05" />
+      <path d="M8.6 7.3 L10.3 9.4" />
+      <path d="M12.5 7.3 L14.2 9.4" />
+      <path d="M16.4 7.3 L18.1 9.4" />
+      <path d="M4.5 21.4 V8.6" />
+      <circle cx="4.5" cy="8.35" r="1.5" fill="currentColor" opacity="0.3" />
+      <circle cx="4.5" cy="8.35" r="1.5" />
+      <path d="M2.4 21.4 H6.6" />
+      <path d="M20 9.4 V11.6" />
     </>
   ),
 };

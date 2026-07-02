@@ -68,6 +68,16 @@ describe("dealRound — info cards are truthful", () => {
     }
   });
 
+  it("خبرين ما يعطون معلومة عن نفس اللاعب مرتين", () => {
+    for (let seed = 0; seed < 500; seed++) {
+      const n = 5 + (seed % 6);
+      const { players } = dealRound(NAMES(n), createRng(seed * 11 + 1));
+      const abouts: string[] = [];
+      for (const p of players) if (p.card.type === "khabar") abouts.push(p.card.aboutPlayerId);
+      expect(new Set(abouts).size).toBe(abouts.length);
+    }
+  });
+
   it("خصمين never names its holder, even in extreme team splits (1 vs n-1)", () => {
     for (let seed = 0; seed < 400; seed++) {
       const n = 5 + (seed % 6);

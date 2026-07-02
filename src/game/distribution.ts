@@ -101,11 +101,16 @@ function buildCard(
   players: Skeleton[],
   teamOf: Map<string, Team>,
   rng: Rng,
+  usedKhabarAbout: Set<string>,
 ): Card {
   const others = otherIds(players, selfId);
   switch (type) {
     case "khabar": {
-      const about = pick(others, rng);
+      // two أخبار never point at the same player — each خبر reveals someone NEW
+      // (pool can't empty: خبر count ≤ n−2, so ≥2 fresh candidates always remain)
+      const fresh = others.filter((id) => !usedKhabarAbout.has(id));
+      const about = pick(fresh.length > 0 ? fresh : others, rng);
+      usedKhabarAbout.add(about);
       return { type, aboutPlayerId: about, aboutTeam: teamOf.get(about)! };
     }
     case "shakhsana":
@@ -234,12 +239,13 @@ export function dealRound(
   // Update skeleton teams to effective for info-card construction.
   const effSkeletons = skeletons.map((s) => ({ ...s, team: effective.get(s.id)! }));
 
+  const usedKhabarAbout = new Set<string>();
   const players: Player[] = skeletons.map((s, i) => ({
     id: s.id,
     name: s.name,
     team: effective.get(s.id)!,
     originalTeam: s.team,
-    card: buildCard(cardTypes[i], s.id, effSkeletons, effective, rng),
+    card: buildCard(cardTypes[i], s.id, effSkeletons, effective, rng, usedKhabarAbout),
   }));
 
   return { players, agentCount };
