@@ -36,14 +36,14 @@ const GLYPH: Record<PublicCardKind, ReactNode> = {
       <path d="M12 12.9 L12.45 13.95 L13.5 14.4 L12.45 14.85 L12 15.9 L11.55 14.85 L10.5 14.4 L11.55 13.95 Z" fill="currentColor" stroke="none" opacity="0.9" />
     </>
   ),
-  // صِيدَة — a hanging snare (rope + knot) with two matching Sadu diamonds caught inside
+  // صِيدَة — a camera: caught them in the frame (لقطتهم)
   sayda: (
     <>
-      <path d="M12 1.6 V4.4" />
-      <path d="M12 4.4 C10.4 4.7 10.4 6.5 12 6.7 C13.6 6.9 13.6 4.7 12 4.4" />
-      <circle cx="12" cy="13.6" r="6.9" />
-      <path d="M8.3 13.6 L9.85 11.5 L11.4 13.6 L9.85 15.7 Z" fill="currentColor" stroke="none" opacity="0.55" />
-      <path d="M12.6 13.6 L14.15 11.5 L15.7 13.6 L14.15 15.7 Z" fill="currentColor" stroke="none" opacity="0.55" />
+      <rect x="2.8" y="7" width="18.4" height="12.4" rx="2" />
+      <path d="M8.4 7 L9.8 4.6 H14.2 L15.6 7" />
+      <circle cx="12" cy="13.2" r="3.6" />
+      <circle cx="12" cy="13.2" r="1.4" fill="currentColor" stroke="none" opacity="0.85" />
+      <circle cx="18.3" cy="9.9" r="0.9" fill="currentColor" stroke="none" opacity="0.7" />
     </>
   ),
   // خصمين — two crossed janbiya daggers, each with crossguard, handle and pommel
@@ -72,18 +72,11 @@ const GLYPH: Record<PublicCardKind, ReactNode> = {
       <path d="M12 6.6 L13.15 10.3 L16.6 12 L13.15 13.7 L12 17.4 L10.85 13.7 L7.4 12 L10.85 10.3 Z" />
     </>
   ),
-  // نقطة تفتيش — a checkpoint boom barrier: striped arm on a pivot post
+  // نقطة تفتيش — a police badge: shield with a five-point star
   eteraf: (
     <>
-      <rect x="5.8" y="7.3" width="15.6" height="2.1" rx="1.05" />
-      <path d="M8.6 7.3 L10.3 9.4" />
-      <path d="M12.5 7.3 L14.2 9.4" />
-      <path d="M16.4 7.3 L18.1 9.4" />
-      <path d="M4.5 21.4 V8.6" />
-      <circle cx="4.5" cy="8.35" r="1.5" fill="currentColor" opacity="0.3" />
-      <circle cx="4.5" cy="8.35" r="1.5" />
-      <path d="M2.4 21.4 H6.6" />
-      <path d="M20 9.4 V11.6" />
+      <path d="M12 2.6 L19.3 5.3 V11.2 C19.3 16.3 16.3 19.9 12 21.5 C7.7 19.9 4.7 16.3 4.7 11.2 V5.3 Z" />
+      <path d="M12 7.9 L12.97 10.57 L15.8 10.66 L13.57 12.41 L14.35 15.14 L12 13.55 L9.65 15.14 L10.43 12.41 L8.2 10.66 L11.03 10.57 Z" fill="currentColor" stroke="none" opacity="0.6" />
     </>
   ),
 };
