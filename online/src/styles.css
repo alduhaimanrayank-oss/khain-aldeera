@@ -8,12 +8,18 @@ html, body, #root { margin: 0; height: 100%; }
 body {
   color: var(--text);
   font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
-  /* true landscape art — soft vignette only, so cards/text stay readable */
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+/* the alley artwork lives on a fixed layer (background-attachment:fixed breaks on iOS) */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1;
   background:
     radial-gradient(125% 95% at 50% 38%, rgba(20,13,7,.32), rgba(20,13,7,.8)),
-    url("/menu-bg.jpg") center / cover fixed, var(--bg);
+    url("/menu-bg.jpg") center / cover, var(--bg);
 }
-.screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 18px; gap: 14px; }
+.screen { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding: calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); }
 .card { width: 100%; max-width: 560px; background: linear-gradient(180deg, rgba(255,240,214,.05), rgba(0,0,0,.05)), var(--surface);
   border: 1px solid var(--border); border-radius: 16px; padding: 22px;
   box-shadow: 0 8px 22px #00000055, inset 0 1px 0 rgba(255,240,214,.1); }
@@ -185,4 +191,25 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+}
+
+/* ---- phones (the same game as an installable app) ----------------------- */
+@media (max-width: 480px) {
+  .screen { padding-inline: 12px; gap: 12px; }
+  .card { padding: 18px 14px; border-radius: 14px; }
+  .logo-title { font-size: 22px; }
+  .logo-title.big { font-size: 40px; }
+  .op-title { font-size: 23px; }
+  .op-title.xl { font-size: 38px; }
+  .op-name { font-size: 30px; }
+  .team-title { font-size: 34px; }
+  .team-title.big { font-size: 29px; }
+  .huge { font-size: 34px; }
+  .code-big { font-size: 44px; letter-spacing: 6px; }
+  .coin3d.big { width: 170px; height: 170px; }
+  .header-right .muted { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code-chip { font-size: 12px; padding: 4px 9px; }
+  .stamp { font-size: 27px; }
+  .panel-card { max-height: 86dvh; }
+  .overlay { padding: 12px; }
 }
