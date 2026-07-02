@@ -28,7 +28,7 @@ body {
 .muted { color: var(--muted); font-size: 14px; }
 .w100 { width: 100%; } .grow { flex: 1; } .row { display: flex; gap: 10px; } .row.w100 > * { flex: 1; }
 
-.header { position: relative; width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.header { position: relative; z-index: 20; width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .header-right { display: flex; align-items: center; gap: 10px; }
 .icon-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--sand); border-radius: 10px;
   width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -144,9 +144,11 @@ body {
 
 /* staggered reveals */
 .reveal-pop { animation: popIn .5s cubic-bezier(.2,1.4,.3,1) both; }
-@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+/* keyframes MUST end at transform:none — a retained transform (fill-mode both)
+   turns the element into a containing block that traps fixed overlays/backdrops */
+@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 .reveal-row { animation: rowIn .45s ease both; }
-@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 /* ---- motion language (scattered across every screen) -------------------- */
 .anim-pop { animation: popIn .5s cubic-bezier(.2,1.4,.3,1) both; }

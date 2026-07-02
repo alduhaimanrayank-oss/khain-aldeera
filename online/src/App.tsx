@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useView, createRoom, joinRoom, emit, leave } from "./net";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
@@ -117,7 +118,7 @@ function Header({ v }: { v: View }) {
         <span className="code-chip">الكود: <b>{v.code}</b></span>
         <span className="muted">{v.you.name}</span>
       </div>
-      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
+      {open && createPortal(<div className="menu-backdrop" onClick={() => setOpen(false)} />, document.body)}
       {open && (
         <div className="menu-panel">
           <button className="menu-item" onClick={() => pick("settings")}><GearIcon /><span>الإعدادات</span></button>
@@ -133,14 +134,17 @@ function Header({ v }: { v: View }) {
 }
 
 function Overlay({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
+  // portal to <body>: an animated (transformed) ancestor would otherwise become
+  // the containing block and trap this fixed overlay inside the header
+  return createPortal(
     <div className="overlay" onClick={onClose}>
       <div className="card stack panel-card" onClick={(e) => e.stopPropagation()}>
         <div className="op-title center">{title}</div>
         {children}
         <button className="btn" onClick={onClose}>سكّر</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
