@@ -40,8 +40,7 @@ export interface View {
   players: PublicPlayer[];
 
   // lobby
-  agentCount?: number;
-  agentBounds?: { min: number; max: number };
+  agentCount?: number; // العملاء ≈ الثلث للعدد الحالي (server-computed, display only)
   canStart?: boolean;
 
   // private, present in EVERY in-game phase: your team + agent teammates
@@ -76,7 +75,6 @@ export interface C2S {
   "host:create": (p: { name: string }, cb: (r: { code: string; playerId: string }) => void) => void;
   "room:join": (p: { code: string; name: string }, cb: (r: { ok: boolean; playerId?: string; error?: string }) => void) => void;
   "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
-  "host:setAgents": (p: { count: number }) => void;
   "host:start": () => void;
   "assign:ready": () => void; // continued past my assignment (simultaneous)
   "host:startOperations": () => void; // host advances from the ops-intro screen
@@ -94,6 +92,4 @@ export interface C2S {
 // server → client
 export interface S2C {
   view: (v: View) => void;
-  toast: (msg: string) => void;
-  kicked: (reason: string) => void;
 }

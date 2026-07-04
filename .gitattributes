@@ -1,0 +1,6 @@
+# Normalize line endings — stops the CRLF/LF warning spam on every commit.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

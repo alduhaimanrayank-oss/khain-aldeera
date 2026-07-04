@@ -1,5 +1,6 @@
-// Verifies the four fixes: rejoin-by-name, مواجهة pick visibility, خبر post-flip
-// truth, and the flip-aware «اعرض فريقي» peek.
+// Regression suite: rejoin-by-name, مواجهة pick visibility, خبر post-flip truth,
+// the flip-aware «اعرض فريقي» peek, AND that hostile payloads can't crash the
+// server (the input-validation DoS fix).
 import { Room } from "./room.ts";
 import type { Player } from "../../src/types";
 
@@ -113,5 +114,21 @@ await waitFor(() => views.get("h")?.phase === "opsIntro", "advanced to opsIntro"
 check("اللعبة كملت بعد الرجوع (opsIntro)", views.get("h")!.phase === "opsIntro");
 
 [host, ...others.filter((_, i) => i !== 1), nora2].forEach((s) => s.close());
-console.log(fails ? `\n❌ ${fails} failure(s)` : "\n✅ all four fixes verified");
+
+// ---------- Part C: hostile payloads must NOT crash the server (DoS regression) ----------
+const hostile = io(URL, { transports: ["websocket"] });
+await new Promise((res) => hostile.on("connect", () => res(null)));
+const attacks: [string, unknown][] = [
+  ["host:create", {}], ["host:create", { name: 123 }], ["room:join", { code: "ABCD" }],
+  ["room:join", { code: "ABCD", name: null }], ["op:pick", { targetSeat: "خخ" }], ["op:pick", {}],
+  ["vote:cast", { targetSeat: 9999 }], ["vote:cast", undefined], ["host:start", undefined],
+  ["room:reconnect", {}],
+];
+for (const [ev, p] of attacks) hostile.emit(ev, p, () => {});
+await new Promise((r) => setTimeout(r, 300));
+const alive = await fetch(URL + "/healthz").then((r) => r.text()).catch(() => "dead");
+check("السيرفر صمد ضد الحمولات الخبيثة (ما مات)", alive === "ok", alive);
+hostile.close();
+
+console.log(fails ? `\n❌ ${fails} failure(s)` : "\n✅ all fixes verified");
 setTimeout(() => process.exit(fails ? 1 : 0), 200);

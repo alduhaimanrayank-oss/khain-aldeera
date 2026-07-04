@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { dealRound, agentCountBounds, agentCountFor, MIN_PLAYERS, MAX_PLAYERS, randomSeed } from "../../src/game/distribution";
+import { dealRound, agentCountFor, MIN_PLAYERS, MAX_PLAYERS, randomSeed } from "../../src/game/distribution";
 import { createRng } from "../../src/game/rng";
 import { computeResults } from "../../src/game/winComputation";
 import { CARD_LABEL, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../../src/game/labels";
@@ -47,6 +47,19 @@ interface Seat {
 }
 
 // 5–10 players; العملاء ≈ الثلث via the engine's agentCountFor(n)
+
+// Legal phase transitions — the state machine is enforced here, not by scattered
+// guards. «assignments» is reachable from every in-game phase (إعادة اللعبة).
+const NEXT: Record<RoomPhase, RoomPhase[]> = {
+  lobby: ["assignments"],
+  assignments: ["opsIntro", "assignments"],
+  opsIntro: ["operations", "assignments"],
+  operations: ["discussion", "assignments"],
+  discussion: ["voting", "assignments"],
+  voting: ["results", "assignments"],
+  results: ["assignments", "lobby"],
+};
+
 function makeCode(taken: Set<string>): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let c = "";
@@ -61,7 +74,7 @@ export class Room {
   hostId: string;
   seats: Seat[] = [];
   phase: RoomPhase = "lobby";
-  agentCount?: number; // host override; undefined = default round(n/3)
+  lastActivity = Date.now(); // touched on every event — lets the server sweep dead rooms
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (مواجهة/تفتيش)
   opAcks = new Set<number>(); // operations: who confirmed the active interactive op (مواجهة needs both sides)
@@ -138,16 +151,21 @@ export class Room {
     }
   }
 
-  setAgents(by: string, count: number) {
-    if (!this.isHost(by) || this.phase !== "lobby") return;
-    const b = agentCountBounds(Math.max(this.seats.length, MIN_PLAYERS));
-    this.agentCount = Math.min(Math.max(Math.round(count), b.min), b.max);
-  }
-
   canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
 
+  /** Single choke point for phase changes: an illegal transition is a BUG —
+   *  refuse it loudly instead of corrupting the round. */
+  private setPhase(to: RoomPhase): boolean {
+    if (!NEXT[this.phase].includes(to)) {
+      console.error(`[room ${this.code}] illegal transition ${this.phase} → ${to}`);
+      return false;
+    }
+    this.phase = to;
+    return true;
+  }
+
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
-  private beginAssignments() { this.fresh(); this.phase = "assignments"; }
+  private beginAssignments() { this.fresh(); this.setPhase("assignments"); }
   private deal(agentCount?: number): { players: Player[] } {
     // review-only backdoor: never active in production, even if the env leaks in
     if (process.env.DEMO_DEAL && process.env.NODE_ENV !== "production" && this.seats.length === 5) return demoDeal();
@@ -156,7 +174,7 @@ export class Room {
 
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
-    this.game = this.deal(this.agentCount);
+    this.game = this.deal(); // default split: العملاء ≈ الثلث
     this.beginAssignments();
     return true;
   }
@@ -176,15 +194,17 @@ export class Room {
     const seat = this.seatOf(by);
     if (seat < 0) return;
     this.assignReady.add(seat);
-    if (this.assignReady.size >= this.seats.length) this.phase = "opsIntro";
+    if (this.assignReady.size >= this.seats.length) this.setPhase("opsIntro");
   }
   // host advances from the ops-intro explanation into the turn-based operations
   startOperations(by: string) {
-    if (this.isHost(by) && this.phase === "opsIntro") {
-      this.phase = "operations";
+    if (this.isHost(by) && this.setPhaseFrom("opsIntro", "operations")) {
       this.order = shuffle(this.seats.map((_, i) => i)); // randomized — not join order
       this.turn = 0;
     }
+  }
+  private setPhaseFrom(from: RoomPhase, to: RoomPhase): boolean {
+    return this.phase === from && this.setPhase(to);
   }
 
   // operations: ONE player at a time (randomized turn order)
@@ -192,6 +212,7 @@ export class Room {
     if (this.phase !== "operations") return;
     const seat = this.seatOf(by);
     if (seat !== this.currentSeat()) return; // only the active player
+    if (this.picks.has(seat)) return; // first pick is FINAL — re-picking would milk extra reveals
     const t = this.player(seat).card.type;
     if ((t !== "sudfa" && t !== "eteraf") || targetSeat === seat || targetSeat < 0 || targetSeat >= this.seats.length) return;
     this.picks.set(seat, targetSeat);
@@ -226,11 +247,11 @@ export class Room {
   private advanceTurn() {
     this.opAcks.clear();
     this.turn += 1;
-    if (this.turn >= this.order.length) this.phase = "discussion";
+    if (this.turn >= this.order.length) this.setPhase("discussion");
   }
 
   startVoting(by: string) {
-    if (this.isHost(by) && this.phase === "discussion") { this.phase = "voting"; this.votes.clear(); }
+    if (this.isHost(by) && this.setPhaseFrom("discussion", "voting")) this.votes.clear();
   }
   castVote(by: string, targetSeat: number) {
     if (this.phase !== "voting") return;
@@ -249,7 +270,7 @@ export class Room {
     let max = 0, leaders: number[] = [];
     for (const [s, n] of counts) { if (n > max) { max = n; leaders = [s]; } else if (n === max) leaders.push(s); }
     this.jailedSeat = leaders.length === 1 ? leaders[0] : null;
-    this.phase = "results";
+    this.setPhase("results");
   }
 
   playAgain(by: string) {
@@ -260,7 +281,7 @@ export class Room {
   }
   toLobby(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
-    this.game = null; this.fresh(); this.phase = "lobby";
+    this.game = null; this.fresh(); this.setPhase("lobby");
   }
 
   // ---- build the private view for a given player ----
@@ -369,26 +390,24 @@ export class Room {
 
   private describeCard(seat: number): CardView {
     const p = this.player(seat);
-    const c = p.card as unknown as Record<string, unknown>;
+    const card = p.card; // discriminated union — each case below gets the typed card
     const nm = (id: string) => this.nameAt(this.game!.players.findIndex((x) => x.id === id));
-    const title = CARD_LABEL[p.card.type];
+    const title = CARD_LABEL[card.type];
     const picked = this.picks.get(seat);
     const pickedName = picked != null ? this.nameAt(picked) : undefined;
-    switch (p.card.type) {
-      case "khabar": {
+    switch (card.type) {
+      case "khabar":
         // ALWAYS the effective (post-flip) team — «الخبر ما يكذب» even across a منقلب,
         // regardless of turn order. (مواجهة stays time-aware; it's a live comparison.)
-        const aboutTeam = c.aboutTeam as Team;
-        return { type: p.card.type, title, body: `جاك علم من مصدر موثوق — ${nm(c.aboutPlayerId as string)} من ${TEAM_LABEL[aboutTeam]}.`, teamLogo: aboutTeam };
-      }
-      case "shakhsana": return { type: p.card.type, title, body: `هدفك الوحيد: ورّط ${nm(c.targetId as string)} بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.`, advice: `قل إنه جاك خبر إن ${nm(c.targetId as string)} من العملاء.` };
-      case "habib": return { type: p.card.type, title, body: `فوز مشروط: وقعت في حب ${nm(c.belovedId as string)} — ما تفوز إلا إذا هو فاز.`, advice: `افزع له وقل إن جاك خبر إن ${nm(c.belovedId as string)} من الجماعة.` };
-      case "munqalib": return { type: p.card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[(c.flippedTo as "agents" | "loyalists")]} — تفوز إذا فاز فريقك الجديد.`, teamLogo: c.flippedTo as Team };
-      case "intihari": return { type: p.card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
-      case "sayda": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `صدت ${nm(pr[0])} و ${nm(pr[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` }; }
-      case "khasmain": { const pr = c.pair as string[]; return { type: p.card.type, title, body: `${nm(pr[0])} و ${nm(pr[1])} ضد بعض — بس ما تدري مين مع أي فريق.` }; }
-      case "sudfa": return { type: p.card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
-      case "eteraf": return { type: p.card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك لواحد. اختر مين تبلّغه وبتوصله رسالة سرّية.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
+        return { type: card.type, title, body: `جاك علم من مصدر موثوق — ${nm(card.aboutPlayerId)} من ${TEAM_LABEL[card.aboutTeam]}.`, teamLogo: card.aboutTeam };
+      case "shakhsana": return { type: card.type, title, body: `هدفك الوحيد: ورّط ${nm(card.targetId)} بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.`, advice: `قل إنه جاك خبر إن ${nm(card.targetId)} من العملاء.` };
+      case "habib": return { type: card.type, title, body: `فوز مشروط: وقعت في حب ${nm(card.belovedId)} — ما تفوز إلا إذا هو فاز.`, advice: `افزع له وقل إن جاك خبر إن ${nm(card.belovedId)} من الجماعة.` };
+      case "munqalib": return { type: card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[card.flippedTo]} — تفوز إذا فاز فريقك الجديد.`, teamLogo: card.flippedTo };
+      case "intihari": return { type: card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
+      case "sayda": return { type: card.type, title, body: `صدت ${nm(card.pair[0])} و ${nm(card.pair[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` };
+      case "khasmain": return { type: card.type, title, body: `${nm(card.pair[0])} و ${nm(card.pair[1])} ضد بعض — بس ما تدري مين مع أي فريق.` };
+      case "sudfa": return { type: card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
+      case "eteraf": return { type: card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك لواحد. اختر مين تبلّغه وبتوصله رسالة سرّية.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }
 }

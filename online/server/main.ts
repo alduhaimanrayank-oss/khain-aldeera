@@ -22,6 +22,17 @@ const rooms = new Map<string, Room>();
 const codes = () => new Set(rooms.keys());
 const MAX_ROOMS = 1000; // cap concurrent rooms so room-spam can't exhaust memory
 
+// Sweep aged-out rooms. The all-disconnected cleanup in broadcast() misses rooms
+// holding a "connected" ghost (e.g. one socket created two rooms) — age catches
+// everything enumeration misses.
+const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    if (now - room.lastActivity > ROOM_TTL_MS) { rooms.delete(code); console.log(`[sweep] room ${code} aged out`); }
+  }
+}, 10 * 60 * 1000).unref();
+
 // ---- input guards: every field crossing the wire is validated before use ----
 const isStr = (v: unknown, max = 64): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
 const isSeat = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64;
@@ -35,6 +46,7 @@ function tooFast(socket: { data: { rl?: { t: number; n: number } } }): boolean {
 }
 
 function broadcast(room: Room) {
+  room.lastActivity = Date.now();
   for (const s of room.seats) {
     if (s.socketId) io.to(s.socketId).emit("view", room.viewFor(s.id));
   }
@@ -51,7 +63,10 @@ io.on("connection", (socket) => {
   const on = (event: string, handler: (...args: unknown[]) => void) =>
     socket.on(event, (...args: unknown[]) => {
       if (tooFast(socket)) return;
-      try { handler(...args); } catch (e) { console.error(`[${event}]`, e); }
+      try { handler(...args); } catch (e) {
+        // room + player context — without it a production error is un-debuggable
+        console.error(`[${event}] room=${socket.data.code ?? "-"} player=${socket.data.playerId ?? "-"}`, e);
+      }
     });
   const cbOf = (args: unknown[]) => (typeof args[args.length - 1] === "function" ? (args[args.length - 1] as (r: unknown) => void) : undefined);
   const act = (fn: (room: Room, id: string) => void) => () => {
@@ -100,11 +115,6 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
-  on("host:setAgents", (...args) => {
-    const p = (args[0] ?? {}) as { count?: unknown };
-    if (!isSeat(p.count)) return;
-    const r = roomOf(socket); if (r) { r.setAgents(socket.data.playerId, p.count); broadcast(r); }
-  });
   on("host:start", act((r, id) => r.start(id)));
   on("assign:ready", act((r, id) => r.assignReadyFor(id)));
   on("host:startOperations", act((r, id) => r.startOperations(id)));

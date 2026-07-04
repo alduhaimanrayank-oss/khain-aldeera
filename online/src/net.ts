@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
-import type { View } from "../shared/protocol";
+import type { View, C2S } from "../shared/protocol";
 
 const URL =
   (import.meta as { env?: Record<string, string> }).env?.VITE_SERVER ||
@@ -42,4 +42,9 @@ export function joinRoom(code: string, name: string, cb: (r: { ok: boolean; erro
     cb(r);
   });
 }
-export const emit = (ev: string, payload?: unknown) => socket.emit(ev, payload);
+// typed against the protocol: a mistyped event name or wrong payload shape is a
+// COMPILE error, not a silent no-op. (Covers the fire-and-forget events; the
+// three ack-based ones go through createRoom/joinRoom/reconnect above.)
+export function emit<E extends keyof C2S>(ev: E, payload?: Parameters<C2S[E]>[0]): void {
+  socket.emit(ev, payload);
+}
