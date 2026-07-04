@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { emit } from "../net";
-import { sfx } from "../sound";
+import { sfx, buzz } from "../sound";
 import { Header } from "../Header";
 import { Dots, BoldNames, OpGlyph, TEAM, coin } from "../ui";
 import type { View } from "../../shared/protocol";
@@ -49,7 +49,7 @@ function Bystander({ v }: { v: View }) {
 function MyTurn({ v }: { v: View }) {
   const c = v.myCard!;
   const [opened, setOpened] = useState(false);
-  useEffect(() => { sfx.yourTurn(); }, []); // دقّتين: جاء دورك
+  useEffect(() => { sfx.yourTurn(); buzz(); }, []); // دقّتين + اهتزاز: جاء دورك
   const picked = !!c.pickedName;
   const needPick = c.needsPick && !picked;
   const isEteraf = c.type === "eteraf";

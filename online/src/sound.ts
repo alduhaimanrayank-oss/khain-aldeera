@@ -11,6 +11,12 @@ export function setMuted(m: boolean) {
   try { localStorage.setItem("khain-muted", m ? "1" : "0"); } catch { /* private mode */ }
 }
 
+// Haptic pulse (phones) — independent of the sound mute: a muted phone in a
+// pocket should still buzz for «دورك». No-op on desktop / unsupported.
+export function buzz(pattern: number | number[] = [45, 55, 45]) {
+  try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
+}
+
 function ac(): AudioContext | null {
   if (muted) return null;
   try {

@@ -1,7 +1,35 @@
+import { useState, useEffect } from "react";
+import QR from "qrcode";
 import { emit, leave } from "../net";
 import { Header } from "../Header";
 import { Dots } from "../ui";
 import type { View } from "../../shared/protocol";
+
+// join link that pre-fills the code — scanning it drops friends straight onto
+// the name field (see Landing's ?code= handling)
+function joinLink(code: string) { return `${location.origin}/?code=${code}`; }
+
+function ShareBlock({ code }: { code: string }) {
+  const link = joinLink(code);
+  const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    QR.toDataURL(link, { margin: 1, width: 240, color: { dark: "#2a1d12", light: "#f3e9d8" } })
+      .then(setQr).catch(() => setQr(""));
+  }, [link]);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* clipboard blocked */ }
+  };
+  return (
+    <div className="center stack" style={{ gap: 10 }}>
+      <div className="muted">كود الغرفة — وزّعه على صحبك</div>
+      <div className="code-big anim-pop">{code}</div>
+      {qr && <img className="qr anim-pop" src={qr} width={168} height={168} alt="رمز الدخول" />}
+      <div className="muted" style={{ fontSize: 12 }}>امسح الرمز يفتح لك الغرفة على طول</div>
+      <button className="btn ghost sm" onClick={copy}>{copied ? "تم نسخ الرابط ✓" : "انسخ رابط الدعوة"}</button>
+    </div>
+  );
+}
 
 export function Lobby({ v }: { v: View }) {
   const host = v.you.isHost;
@@ -9,10 +37,7 @@ export function Lobby({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card clear stack">
-        <div className="center">
-          <div className="muted">كود الغرفة — وزّعه على صحبك</div>
-          <div className="code-big anim-pop">{v.code}</div>
-        </div>
+        <ShareBlock code={v.code} />
         <div className="muted">اللاعبين ({v.players.length}/{v.maxPlayers}):</div>
         <div className="list">
           {v.players.map((p, i) => (

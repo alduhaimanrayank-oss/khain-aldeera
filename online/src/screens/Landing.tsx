@@ -5,7 +5,8 @@ import { RolesPanel, RulesPanel } from "../Header";
 
 export function Landing() {
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  // a scanned lobby QR opens «…/?code=XXXX» → pre-fill so friends only type a name
+  const [code, setCode] = useState(() => new URLSearchParams(location.search).get("code")?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) ?? "");
   const [err, setErr] = useState("");
   const [panel, setPanel] = useState<null | "roles" | "rules">(null);
   const ok = name.trim().length > 0;
