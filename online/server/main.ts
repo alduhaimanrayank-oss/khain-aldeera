@@ -141,6 +141,9 @@ app.get("/healthz", (_req, res) => res.send("ok"));
 app.get(/^\/(?!socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
 
 const PORT = Number(process.env.PORT) || 3001;
+// startup failures must be LOUD: without this, EADDRINUSE falls into the generic
+// uncaughtException swallow and the process exits 0 looking like a clean start
+httpServer.on("error", (e) => { console.error(`[fatal] cannot listen on :${PORT}`, e); process.exit(1); });
 httpServer.listen(PORT, () => console.log(`خائن الديرة online ← http://localhost:${PORT}`));
 
 // hosts send SIGTERM on deploy/restart — shut down cleanly instead of being killed
