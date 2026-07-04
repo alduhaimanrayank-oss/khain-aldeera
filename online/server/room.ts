@@ -149,7 +149,8 @@ export class Room {
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
   private beginAssignments() { this.fresh(); this.phase = "assignments"; }
   private deal(agentCount?: number): { players: Player[] } {
-    if (process.env.DEMO_DEAL && this.seats.length === 5) return demoDeal(); // review mode: fixed 5-player hand
+    // review-only backdoor: never active in production, even if the env leaks in
+    if (process.env.DEMO_DEAL && process.env.NODE_ENV !== "production" && this.seats.length === 5) return demoDeal();
     return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount);
   }
 

@@ -8,10 +8,31 @@ import { Room } from "./room.ts";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const httpServer = createServer(app);
-const io = new Server(httpServer, { cors: { origin: "*" } });
+const io = new Server(httpServer, {
+  cors: { origin: process.env.CORS_ORIGIN || "*" },
+  maxHttpBufferSize: 1e5, // 100 KB — a game payload is tiny; reject anything larger
+});
+
+// A misbehaving/malicious client must NEVER take the process (and everyone's
+// games) down. Log and keep serving instead of dying on an unexpected throw.
+process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
+process.on("unhandledRejection", (e) => console.error("[unhandledRejection]", e));
 
 const rooms = new Map<string, Room>();
 const codes = () => new Set(rooms.keys());
+const MAX_ROOMS = 1000; // cap concurrent rooms so room-spam can't exhaust memory
+
+// ---- input guards: every field crossing the wire is validated before use ----
+const isStr = (v: unknown, max = 64): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
+const isSeat = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64;
+
+// ---- per-socket rate limit: humans click a few times/sec; drop floods -------
+function tooFast(socket: { data: { rl?: { t: number; n: number } } }): boolean {
+  const now = Date.now();
+  const w = socket.data.rl ?? (socket.data.rl = { t: now, n: 0 });
+  if (now - w.t > 1000) { w.t = now; w.n = 0; }
+  return ++w.n > 60;
+}
 
 function broadcast(room: Room) {
   for (const s of room.seats) {
@@ -25,8 +46,23 @@ function roomOf(socket: { data: { code?: string } }) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("host:create", ({ name }, cb) => {
-    const room = new Room(codes(), name);
+  // register every handler through one wrapper: rate-limit + try/catch, so a bad
+  // payload becomes a logged no-op instead of a crashed server.
+  const on = (event: string, handler: (...args: unknown[]) => void) =>
+    socket.on(event, (...args: unknown[]) => {
+      if (tooFast(socket)) return;
+      try { handler(...args); } catch (e) { console.error(`[${event}]`, e); }
+    });
+  const cbOf = (args: unknown[]) => (typeof args[args.length - 1] === "function" ? (args[args.length - 1] as (r: unknown) => void) : undefined);
+  const act = (fn: (room: Room, id: string) => void) => () => {
+    const room = roomOf(socket); if (room) { fn(room, socket.data.playerId); broadcast(room); }
+  };
+
+  on("host:create", (...args) => {
+    const p = (args[0] ?? {}) as { name?: unknown }; const cb = cbOf(args);
+    if (!isStr(p.name)) return;
+    if (rooms.size >= MAX_ROOMS) return cb?.({ error: "الخوادم ممتلئة، جرّب بعد شوي" });
+    const room = new Room(codes(), p.name);
     rooms.set(room.code, room);
     room.seats[0].socketId = socket.id;
     socket.data.code = room.code;
@@ -36,10 +72,12 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
-  socket.on("room:join", ({ code, name }, cb) => {
-    const room = rooms.get((code || "").toUpperCase().trim());
+  on("room:join", (...args) => {
+    const p = (args[0] ?? {}) as { code?: unknown; name?: unknown }; const cb = cbOf(args);
+    if (!isStr(p.code, 8) || !isStr(p.name)) return cb?.({ ok: false, error: "بيانات غير صحيحة" });
+    const room = rooms.get(p.code.toUpperCase().trim());
     if (!room) return cb?.({ ok: false, error: "ما فيه غرفة بهذا الكود" });
-    const r = room.addPlayer(name);
+    const r = room.addPlayer(p.name);
     if (!r.ok) return cb?.({ ok: false, error: r.error });
     const seat = room.seatOf(r.id!);
     room.seats[seat].socketId = socket.id;
@@ -50,36 +88,49 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
-  socket.on("room:reconnect", ({ code, playerId }, cb) => {
-    const room = rooms.get((code || "").toUpperCase().trim());
-    if (!room || !room.reconnect(playerId, socket.id)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
+  on("room:reconnect", (...args) => {
+    const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown }; const cb = cbOf(args);
+    if (!isStr(p.code, 8) || !isStr(p.playerId, 64)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
+    const room = rooms.get(p.code.toUpperCase().trim());
+    if (!room || !room.reconnect(p.playerId, socket.id)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
     socket.data.code = room.code;
-    socket.data.playerId = playerId;
+    socket.data.playerId = p.playerId;
     socket.join(room.code);
     cb?.({ ok: true });
     broadcast(room);
   });
 
-  const act = (fn: (room: Room, id: string) => void) => () => {
-    const room = roomOf(socket); if (room) { fn(room, socket.data.playerId); broadcast(room); }
-  };
-  socket.on("host:setAgents", ({ count }) => { const r = roomOf(socket); if (r) { r.setAgents(socket.data.playerId, count); broadcast(r); } });
-  socket.on("host:start", act((r, id) => r.start(id)));
-  socket.on("assign:ready", act((r, id) => r.assignReadyFor(id)));
-  socket.on("host:startOperations", act((r, id) => r.startOperations(id)));
-  socket.on("op:pick", ({ targetSeat }) => { const r = roomOf(socket); if (r) { r.opPick(socket.data.playerId, targetSeat); broadcast(r); } });
-  socket.on("op:done", act((r, id) => r.opDone(id)));
-  socket.on("op:ack", act((r, id) => r.opAckBy(id)));
-  socket.on("host:startVoting", act((r, id) => r.startVoting(id)));
-  socket.on("vote:cast", ({ targetSeat }) => { const r = roomOf(socket); if (r) { r.castVote(socket.data.playerId, targetSeat); broadcast(r); } });
-  socket.on("host:showResults", act((r, id) => r.showResults(id)));
-  socket.on("host:playAgain", act((r, id) => r.playAgain(id)));
-  socket.on("host:toLobby", act((r, id) => r.toLobby(id)));
-  socket.on("room:restart", act((r, id) => r.restart(id)));
+  on("host:setAgents", (...args) => {
+    const p = (args[0] ?? {}) as { count?: unknown };
+    if (!isSeat(p.count)) return;
+    const r = roomOf(socket); if (r) { r.setAgents(socket.data.playerId, p.count); broadcast(r); }
+  });
+  on("host:start", act((r, id) => r.start(id)));
+  on("assign:ready", act((r, id) => r.assignReadyFor(id)));
+  on("host:startOperations", act((r, id) => r.startOperations(id)));
+  on("op:pick", (...args) => {
+    const p = (args[0] ?? {}) as { targetSeat?: unknown };
+    if (!isSeat(p.targetSeat)) return;
+    const r = roomOf(socket); if (r) { r.opPick(socket.data.playerId, p.targetSeat); broadcast(r); }
+  });
+  on("op:done", act((r, id) => r.opDone(id)));
+  on("op:ack", act((r, id) => r.opAckBy(id)));
+  on("host:startVoting", act((r, id) => r.startVoting(id)));
+  on("vote:cast", (...args) => {
+    const p = (args[0] ?? {}) as { targetSeat?: unknown };
+    if (!isSeat(p.targetSeat)) return;
+    const r = roomOf(socket); if (r) { r.castVote(socket.data.playerId, p.targetSeat); broadcast(r); }
+  });
+  on("host:showResults", act((r, id) => r.showResults(id)));
+  on("host:playAgain", act((r, id) => r.playAgain(id)));
+  on("host:toLobby", act((r, id) => r.toLobby(id)));
+  on("room:restart", act((r, id) => r.restart(id)));
 
   socket.on("disconnect", () => {
-    const room = roomOf(socket);
-    if (room) { room.disconnect(socket.id); broadcast(room); }
+    try {
+      const room = roomOf(socket);
+      if (room) { room.disconnect(socket.id); broadcast(room); }
+    } catch (e) { console.error("[disconnect]", e); }
   });
 });
 
@@ -91,3 +142,8 @@ app.get(/^\/(?!socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, "inde
 
 const PORT = Number(process.env.PORT) || 3001;
 httpServer.listen(PORT, () => console.log(`خائن الديرة online ← http://localhost:${PORT}`));
+
+// hosts send SIGTERM on deploy/restart — shut down cleanly instead of being killed
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => { io.close(); httpServer.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000); });
+}
