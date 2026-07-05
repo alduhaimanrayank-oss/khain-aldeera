@@ -35,6 +35,28 @@ export function Header({ v }: { v: View }) {
   );
 }
 
+// Landing-screen menu: the same top-corner folder icon as in-game, but only
+// الأدوار / القوانين (no game controls before you've joined a room).
+export function LandingMenu() {
+  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<null | "roles" | "rules">(null);
+  const pick = (p: "roles" | "rules") => { setPanel(p); setOpen(false); };
+  return (
+    <div className="landing-menu">
+      <button className="icon-btn" aria-label="القائمة" onClick={() => setOpen((o) => !o)}><FolderIcon /></button>
+      {open && createPortal(<div className="menu-backdrop" onClick={() => setOpen(false)} />, document.body)}
+      {open && (
+        <div className="menu-panel">
+          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>الأدوار</span></button>
+          <button className="menu-item" onClick={() => pick("rules")}><RulesIcon /><span>القوانين</span></button>
+        </div>
+      )}
+      {panel === "roles" && <RolesPanel onClose={() => setPanel(null)} />}
+      {panel === "rules" && <RulesPanel onClose={() => setPanel(null)} />}
+    </div>
+  );
+}
+
 function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [mute, setMute] = useState(isMuted());
