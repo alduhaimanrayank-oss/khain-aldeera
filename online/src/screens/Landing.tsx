@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createRoom, joinRoom } from "../net";
-import { Center } from "../ui";
 import { LandingMenu } from "../Header";
 
 export function Landing() {
@@ -10,9 +9,10 @@ export function Landing() {
   const [err, setErr] = useState("");
   const ok = name.trim().length > 0;
   return (
-    <>
-      <LandingMenu />
-      <Center>
+    <div className="screen">
+      <div className="card stack landing-card">
+        {/* folder menu pinned to THIS card's top corner — next to the content, not the viewport */}
+        <LandingMenu />
         <div className="logo-title big anim-pop">خائن الديرة</div>
         <div className="muted center anim-rise d1">لعبة الخداع — أونلاين · من ٥ إلى ١٠ لاعبين</div>
         <input className="input anim-rise d2" placeholder="اسمك" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
@@ -23,7 +23,7 @@ export function Landing() {
           <button className="btn ghost" disabled={!ok || code.trim().length < 4} onClick={() => joinRoom(code, name.trim(), (r) => setErr(r.ok ? "" : r.error || "خطأ"))}>ادخل</button>
         </div>
         {err && <div className="warn anim-pop">{err}</div>}
-      </Center>
-    </>
+      </div>
+    </div>
   );
 }

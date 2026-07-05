@@ -39,8 +39,10 @@ body::before {
 .icon-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--sand); border-radius: 10px;
   width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .icon-btn:hover { border-color: var(--sand); }
-/* landing screen: folder icon pinned to the top corner (RTL start = right) */
-.landing-menu { position: fixed; z-index: 40; top: calc(12px + env(safe-area-inset-top)); inset-inline-start: 14px; }
+/* landing screen: folder icon pinned to the CARD's top corner (RTL start = right),
+   so it sits next to the content instead of floating alone at the viewport top */
+.landing-card { position: relative; max-width: 460px; margin: auto; }
+.landing-menu { position: absolute; z-index: 40; top: 10px; inset-inline-start: 10px; }
 .menu-panel { position: absolute; top: 50px; inset-inline-start: 0; z-index: 30; width: 230px;
   background: #241910; border: 1px solid var(--border); border-radius: 12px; padding: 8px;
   box-shadow: 0 12px 28px #000000aa; animation: slideDown .16s ease both; }
