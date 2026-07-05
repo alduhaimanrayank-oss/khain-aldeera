@@ -1,10 +1,9 @@
 // Top-right folder menu + its three overlay panels (الإعدادات / الأدوار / القوانين).
 // RolesPanel + RulesPanel are also opened from the Landing screen.
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { emit, leave } from "./net";
 import { sfx, isMuted, setMuted } from "./sound";
-import { Overlay, OpGlyph, FolderIcon, RestartIcon, TeamIcon, GearIcon, RulesIcon, TEAM, coin } from "./ui";
+import { Overlay, OpGlyph, FolderIcon, RestartIcon, TeamIcon, GearIcon, RulesIcon, TEAM, coin, useOutsideClose } from "./ui";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
 
@@ -12,15 +11,15 @@ export function Header({ v }: { v: View }) {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<null | "settings" | "roles" | "rules">(null);
   const pick = (p: "settings" | "roles" | "rules") => { setPanel(p); setOpen(false); };
+  const menuRef = useOutsideClose<HTMLDivElement>(open, () => setOpen(false));
   return (
-    <div className="header">
+    <div className="header" ref={menuRef}>
       <button className="icon-btn" aria-label="القائمة" onClick={() => setOpen((o) => !o)}><FolderIcon /></button>
       <span className="logo-title">خائن الديرة</span>
       <div className="header-right">
         <span className="code-chip">الكود: <b>{v.code}</b></span>
         <span className="muted">{v.you.name}</span>
       </div>
-      {open && createPortal(<div className="menu-backdrop" onClick={() => setOpen(false)} />, document.body)}
       {open && (
         <div className="menu-panel">
           <button className="menu-item" onClick={() => pick("settings")}><GearIcon /><span>الإعدادات</span></button>
@@ -41,10 +40,10 @@ export function LandingMenu() {
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<null | "roles" | "rules">(null);
   const pick = (p: "roles" | "rules") => { setPanel(p); setOpen(false); };
+  const menuRef = useOutsideClose<HTMLDivElement>(open, () => setOpen(false));
   return (
-    <div className="landing-menu">
+    <div className="landing-menu" ref={menuRef}>
       <button className="icon-btn" aria-label="القائمة" onClick={() => setOpen((o) => !o)}><FolderIcon /></button>
-      {open && createPortal(<div className="menu-backdrop" onClick={() => setOpen(false)} />, document.body)}
       {open && (
         <div className="menu-panel">
           <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>الأدوار</span></button>

@@ -1,9 +1,24 @@
 // Shared UI primitives, constants, icons, and the reveal-ceremony timing —
 // everything used across more than one screen lives here.
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
+
+// Close a popup on any click outside `ref`. Replaces a rendered full-screen
+// backdrop — which, portalled to <body>, painted OVER menus trapped inside a
+// backdrop-filter card (the phones-only «can't tap the menu» bug).
+export function useOutsideClose<T extends HTMLElement>(active: boolean, onClose: () => void) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!active) return;
+    const h = (e: Event) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    document.addEventListener("pointerdown", h);
+    return () => document.removeEventListener("pointerdown", h);
+  }, [active, onClose]);
+  return ref;
+}
 
 export const TEAM: Record<string, string> = { agents: "العملاء", loyalists: "الجماعة" };
 export const TEAM_LAM: Record<string, string> = { agents: "للعملاء", loyalists: "للجماعة" };
