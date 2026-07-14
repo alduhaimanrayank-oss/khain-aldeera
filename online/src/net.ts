@@ -10,10 +10,14 @@ export const socket = io(URL, { transports: ["websocket"] });
 
 let lastView: View | null = null;
 let connected = false;
+let notice = ""; // one-shot message shown on the landing screen (e.g. after a kick)
 const subs = new Set<() => void>();
 const fire = () => subs.forEach((f) => f());
 
+export const takeNotice = () => { const n = notice; notice = ""; return n; };
+
 socket.on("view", (v: View) => { lastView = v; fire(); });
+socket.on("kicked", () => { notice = "طردك المضيف من الغرفة."; leave(); });
 socket.on("connect", () => {
   connected = true;
   const saved = JSON.parse(sessionStorage.getItem("khain") || "null");

@@ -1,18 +1,23 @@
 import { useState } from "react";
-import { createRoom, joinRoom } from "../net";
+import { createRoom, joinRoom, takeNotice } from "../net";
 import { LandingMenu } from "../Header";
+import { Onboarding, hasOnboarded, setOnboarded } from "../Onboarding";
 
 export function Landing() {
   const [name, setName] = useState("");
   // a scanned lobby QR opens «…/?code=XXXX» → pre-fill so friends only type a name
   const [code, setCode] = useState(() => new URLSearchParams(location.search).get("code")?.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) ?? "");
   const [err, setErr] = useState("");
+  const [notice] = useState(takeNotice); // one-shot, e.g. «طردك المضيف»
+  const [intro, setIntro] = useState(() => !hasOnboarded()); // first-launch tutorial
   const ok = name.trim().length > 0;
   return (
     <div className="screen">
+      {intro && <Onboarding onDone={() => { setOnboarded(); setIntro(false); }} />}
       <div className="card stack landing-card">
         {/* folder menu pinned to THIS card's top corner — next to the content, not the viewport */}
         <LandingMenu />
+        {notice && <div className="warn anim-pop">{notice}</div>}
         <div className="logo-title big anim-pop">خائن الديرة</div>
         <div className="muted center anim-rise d1">لعبة الخداع — أونلاين · من ٥ إلى ١٠ لاعبين</div>
         <input className="input anim-rise d2" placeholder="اسمك" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />

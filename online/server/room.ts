@@ -83,6 +83,7 @@ export class Room {
   turn = 0; // operations: index into `order`; one player at a time
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
+  discussionEndsAt: number | null = null; // host discussion timer deadline (epoch ms)
 
   constructor(taken: Set<string>, hostName: string) {
     this.code = makeCode(taken);
@@ -164,7 +165,7 @@ export class Room {
     return true;
   }
 
-  private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; }
+  private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; this.discussionEndsAt = null; }
   private beginAssignments() { this.fresh(); this.setPhase("assignments"); }
   private deal(agentCount?: number): { players: Player[] } {
     // review-only backdoor: never active in production, even if the env leaks in
@@ -251,7 +252,19 @@ export class Room {
   }
 
   startVoting(by: string) {
-    if (this.isHost(by) && this.setPhaseFrom("discussion", "voting")) this.votes.clear();
+    if (this.isHost(by) && this.setPhaseFrom("discussion", "voting")) { this.votes.clear(); this.discussionEndsAt = null; }
+  }
+  // host starts a discussion countdown; main.ts schedules the auto-advance
+  startDiscussionTimer(by: string, seconds: number) {
+    if (!this.isHost(by) || this.phase !== "discussion") return;
+    this.discussionEndsAt = Date.now() + Math.min(Math.max(seconds, 15), 600) * 1000;
+  }
+  // called by the scheduled timeout: advance to voting if the deadline has passed
+  discussionTimeUp() {
+    if (this.phase === "discussion" && this.discussionEndsAt != null && Date.now() >= this.discussionEndsAt) {
+      this.discussionEndsAt = null;
+      if (this.setPhase("voting")) this.votes.clear();
+    }
   }
   castVote(by: string, targetSeat: number) {
     if (this.phase !== "voting") return;
@@ -284,6 +297,41 @@ export class Room {
     this.game = null; this.fresh(); this.setPhase("lobby");
   }
 
+  // host removes a player — LOBBY only (mid-game seat removal would desync the deal).
+  // Returns the kicked socketId so main.ts can notify + evict that socket.
+  kick(by: string, targetSeat: number): string | null {
+    if (!this.isHost(by) || this.phase !== "lobby") return null;
+    if (targetSeat < 0 || targetSeat >= this.seats.length) return null;
+    if (this.seats[targetSeat].id === this.hostId) return null; // host can't kick self
+    const [removed] = this.seats.splice(targetSeat, 1);
+    return removed.socketId;
+  }
+
+  // host force-advances past a DISCONNECTED/stuck player so a rage-quit can't
+  // deadlock the room. Phase-aware; each branch mirrors the normal advance.
+  hostSkip(by: string) {
+    if (!this.isHost(by)) return;
+    if (this.phase === "assignments") { this.seats.forEach((_, i) => this.assignReady.add(i)); this.setPhase("opsIntro"); }
+    else if (this.phase === "operations") { this.advanceTurn(); }
+    else if (this.phase === "voting") { this.tally(); }
+  }
+
+  // is the current phase genuinely stuck on a DISCONNECTED player? (drives the
+  // host's «تخطّي» button — hidden when everyone who needs to act is present)
+  private waitingOnDisconnected(): boolean {
+    if (this.phase === "assignments") {
+      return this.seats.some((s, i) => !this.assignReady.has(i) && !s.connected);
+    }
+    if (this.phase === "operations") {
+      const cur = this.currentSeat();
+      return cur != null && !this.seats[cur].connected;
+    }
+    if (this.phase === "voting") {
+      return this.votes.size < this.seats.length && this.seats.some((s) => !s.connected);
+    }
+    return false;
+  }
+
   // ---- build the private view for a given player ----
   viewFor(id: string): View {
     const seat = this.seatOf(id);
@@ -301,6 +349,9 @@ export class Room {
       base.canStart = this.canStart();
       return base;
     }
+
+    // host skip-valve: offered only when genuinely stuck on a disconnected player
+    if (this.isHost(id) && this.waitingOnDisconnected()) base.canSkip = true;
 
     // your OWN team rides along in every in-game phase (private to you) so the menu's
     // «اعرض فريقي» peek can always show it. Shows the ORIGINAL team until a منقلب's
@@ -359,6 +410,7 @@ export class Room {
           : undefined;
         return { seat: i, name: this.nameAt(i), publicKind: k, publicLabel: PUBLIC_LABEL[k], detail };
       });
+      if (this.discussionEndsAt != null) base.discussionSecondsLeft = Math.max(0, Math.round((this.discussionEndsAt - Date.now()) / 1000));
       return base;
     }
 

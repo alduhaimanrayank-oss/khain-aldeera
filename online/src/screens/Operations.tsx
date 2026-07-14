@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { emit } from "../net";
 import { sfx, buzz } from "../sound";
 import { Header } from "../Header";
-import { Dots, BoldNames, OpGlyph, TEAM, coin } from "../ui";
+import { Dots, BoldNames, OpGlyph, TEAM, coin, SkipButton } from "../ui";
 import type { View } from "../../shared/protocol";
 
 export function Operations({ v }: { v: View }) {
@@ -20,6 +20,7 @@ export function Operations({ v }: { v: View }) {
         ) : (
           <Bystander key={t.index} v={v} />
         )}
+        <SkipButton v={v} />
       </div>
     </div>
   );

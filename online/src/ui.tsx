@@ -2,9 +2,20 @@
 // everything used across more than one screen lives here.
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { emit } from "./net";
 import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
+
+// host-only «تخطّي» — the server sets v.canSkip only when the phase is genuinely
+// stuck on a DISCONNECTED player, so this stays hidden in normal play.
+export function SkipButton({ v }: { v: View }) {
+  if (!v.canSkip) return null;
+  const label = v.phase === "assignments" ? "تخطّي المتأخرين"
+    : v.phase === "operations" ? `تخطّي دور ${v.turn?.currentName ?? ""}`
+    : "اكشف بدون انتظار الكل";
+  return <button className="btn ghost sm skip-btn" onClick={() => emit("host:skip")}>⤼ {label}</button>;
+}
 
 // Close a popup on any click outside `ref`. Replaces a rendered full-screen
 // backdrop — which, portalled to <body>, painted OVER menus trapped inside a

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { emit } from "../net";
 import { Header } from "../Header";
-import { Dots, TEAM, coin } from "../ui";
+import { Dots, TEAM, coin, SkipButton } from "../ui";
 import type { View } from "../../shared/protocol";
 
 export function Assignments({ v }: { v: View }) {
@@ -28,6 +28,7 @@ export function Assignments({ v }: { v: View }) {
               );
             })}
           </div>
+          <SkipButton v={v} />
         </div>
       </div>
     );

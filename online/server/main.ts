@@ -134,7 +134,33 @@ io.on("connection", (socket) => {
   on("host:showResults", act((r, id) => r.showResults(id)));
   on("host:playAgain", act((r, id) => r.playAgain(id)));
   on("host:toLobby", act((r, id) => r.toLobby(id)));
+  on("host:skip", act((r, id) => r.hostSkip(id)));
   on("room:restart", act((r, id) => r.restart(id)));
+
+  on("host:startTimer", (...args) => {
+    const p = (args[0] ?? {}) as { seconds?: unknown };
+    if (typeof p.seconds !== "number" || !Number.isFinite(p.seconds)) return;
+    const r = roomOf(socket); if (!r) return;
+    r.startDiscussionTimer(socket.data.playerId, p.seconds);
+    broadcast(r);
+    if (r.discussionEndsAt != null) {
+      // authoritative auto-advance; a stale fire is a no-op (guarded by phase + deadline)
+      setTimeout(() => { r.discussionTimeUp(); broadcast(r); }, Math.max(0, r.discussionEndsAt - Date.now()) + 50);
+    }
+  });
+
+  on("host:kick", (...args) => {
+    const p = (args[0] ?? {}) as { targetSeat?: unknown };
+    if (!isSeat(p.targetSeat)) return;
+    const r = roomOf(socket); if (!r) return;
+    const kickedSid = r.kick(socket.data.playerId, p.targetSeat);
+    if (kickedSid) {
+      io.to(kickedSid).emit("kicked");
+      const ks = io.sockets.sockets.get(kickedSid);
+      if (ks) { ks.leave(r.code); ks.data.code = undefined; ks.data.playerId = undefined; }
+    }
+    broadcast(r);
+  });
 
   socket.on("disconnect", () => {
     try {

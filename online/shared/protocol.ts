@@ -61,10 +61,15 @@ export interface View {
 
   // discussion (public board)
   board?: { seat: number; name: string; publicKind: PublicCardKind; publicLabel: string; detail?: string }[]; // detail: e.g. نقطة تفتيش «بلّغ فلان» (public)
+  discussionSecondsLeft?: number; // host-started discussion timer (auto-advances to voting at 0)
 
   // voting
   iVoted?: boolean;
   votedCount?: number;
+
+  // host skip-valve: true only for the host when the phase is waiting on a
+  // DISCONNECTED player (so a rage-quit can't deadlock the room)
+  canSkip?: boolean;
 
   // results
   result?: ResultsView;
@@ -82,14 +87,18 @@ export interface C2S {
   "op:done": () => void; // end my operation turn
   "op:ack": () => void; // نقطة تفتيش: chosen player closed the private message
   "host:startVoting": () => void;
+  "host:startTimer": (p: { seconds: number }) => void; // host starts the discussion countdown
   "vote:cast": (p: { targetSeat: number }) => void;
   "host:showResults": () => void; // host reveals the result once all votes are in
   "host:playAgain": () => void;
   "host:toLobby": () => void;
+  "host:skip": () => void; // host force-advances past a disconnected/stuck player
+  "host:kick": (p: { targetSeat: number }) => void; // host removes a player (lobby only)
   "room:restart": () => void; // anyone — re-deal same players mid-game
 }
 
 // server → client
 export interface S2C {
   view: (v: View) => void;
+  kicked: () => void; // the host removed you from the room
 }

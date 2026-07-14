@@ -8,7 +8,7 @@
     "build": "vite build",
     "start": "tsx server/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit && tsx server/fixtest.ts && tsx server/smoke.ts && tsx server/sim.ts",
+    "test": "tsc --noEmit && tsx server/fixtest.ts && tsx server/feattest.ts && tsx server/smoke.ts && tsx server/sim.ts",
     "smoke": "tsx server/smoke.ts",
     "sim": "tsx server/sim.ts",
     "walkthrough": "tsx server/walkthrough.ts",

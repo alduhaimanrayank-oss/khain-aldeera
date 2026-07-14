@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import QR from "qrcode";
 import { emit, leave } from "../net";
+import { sfx } from "../sound";
 import { Header } from "../Header";
 import { Dots } from "../ui";
 import type { View } from "../../shared/protocol";
@@ -33,6 +34,12 @@ function ShareBlock({ code }: { code: string }) {
 
 export function Lobby({ v }: { v: View }) {
   const host = v.you.isHost;
+  // gentle chime when the roster grows (someone joined) — not on first render
+  const prevCount = useRef(v.players.length);
+  useEffect(() => {
+    if (v.players.length > prevCount.current) sfx.join();
+    prevCount.current = v.players.length;
+  }, [v.players.length]);
   return (
     <div className="screen">
       <Header v={v} />
@@ -43,7 +50,10 @@ export function Lobby({ v }: { v: View }) {
           {v.players.map((p, i) => (
             <div className="prow anim-rise" style={{ animationDelay: `${i * 0.07}s` }} key={p.seat}>
               <span>{p.name}{p.isHost ? <span className="muted"> · المضيف</span> : ""}</span>
-              <span className={p.connected ? "dot on" : "dot"} />
+              <span className="row" style={{ gap: 8, alignItems: "center" }}>
+                {host && !p.isHost && <button className="kick-btn" aria-label={`اطرد ${p.name}`} onClick={() => emit("host:kick", { targetSeat: p.seat })}>✕</button>}
+                <span className={p.connected ? "dot on" : "dot"} />
+              </span>
             </div>
           ))}
         </div>

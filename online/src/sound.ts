@@ -79,6 +79,8 @@ export const sfx = {
   flip() { const a = ac(); if (!a) return; tone(a, { f: 220, to: 68, dur: 0.7, type: "sawtooth", vol: 0.13 }); tone(a, { f: 440, to: 136, dur: 0.7, vol: 0.08 }); },
   /** إعلان الفريق الفائز — عزفة قصيرة */
   win() { const a = ac(); if (!a) return; [294, 370, 440, 587].forEach((f, i) => tone(a, { f, at: i * 0.13, dur: 0.3, type: "triangle", vol: 0.13 })); },
+  /** لاعب دخل اللوبي — نغمة صاعدة خفيفة */
+  join() { const a = ac(); if (!a) return; tone(a, { f: 523, dur: 0.1, type: "triangle", vol: 0.09 }); tone(a, { f: 784, at: 0.09, dur: 0.12, type: "triangle", vol: 0.09 }); },
   /** الانتحاري حرق الجولة */
   burn() { const a = ac(); if (!a) return; tone(a, { f: 520, to: 90, dur: 0.9, type: "sawtooth", vol: 0.11 }); thud(a, 0.15, 0.5, 0.4, 500); },
 };
