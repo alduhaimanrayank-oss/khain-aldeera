@@ -1,11 +1,25 @@
 // Shared UI primitives, constants, icons, and the reveal-ceremony timing —
 // everything used across more than one screen lives here.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { emit } from "./net";
 import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
+
+// true on the "mobile/app" side of the app↔website split — an installed PWA or a
+// narrow screen. Same signal the CSS uses, so visuals and behaviour stay in sync.
+const MOBILE_Q = "(display-mode: standalone), (max-width: 640px)";
+export function useIsMobile() {
+  const [m, setM] = useState(() => window.matchMedia(MOBILE_Q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_Q);
+    const h = () => setM(mq.matches);
+    mq.addEventListener("change", h);
+    return () => mq.removeEventListener("change", h);
+  }, []);
+  return m;
+}
 
 // host-only «تخطّي» — the server sets v.canSkip only when the phase is genuinely
 // stuck on a DISCONNECTED player, so this stays hidden in normal play.
