@@ -1,2 +1,2 @@
 // Single source for the version string shown in الإعدادات. Bump on release.
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.0.1";

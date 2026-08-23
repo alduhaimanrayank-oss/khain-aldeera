@@ -31,7 +31,7 @@ export function Discussion({ v }: { v: View }) {
         <div className="list">
           {v.board!.map((b, i) => (
             <div className="prow anim-rise" style={{ animationDelay: `${0.2 + i * 0.09}s` }} key={b.seat}>
-              <span>{b.name}{b.detail && <span className="muted"> — {b.detail}</span>}</span>
+              <span>{b.name}{b.detail && <span className="muted"> · {b.detail}</span>}</span>
               <span className={`pill ${b.publicKind === "telegram" ? "neutral" : ""}`}>{b.publicLabel}</span>
             </div>
           ))}

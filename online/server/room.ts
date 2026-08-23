@@ -9,11 +9,11 @@ import type { View, RoomPhase, CardView } from "../shared/protocol";
 
 // What the table is told (on hover) about each public operation — never the secret content.
 const PUBLIC_DESC: Record<PublicCardKind, string> = {
-  telegram: "برقية — عند صاحبها معلومة عن فريق لاعب، وممكن تكون صدق أو كذب.",
-  sayda: "صِيدَة — صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
-  khasmain: "خصمين — صاحبها يعرف لاعبين على طرفين مختلفين.",
-  sudfa: "مواجهة — يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
-  eteraf: "نقطة تفتيش — يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
+  telegram: "برقية: عند صاحبها معلومة عن فريق لاعب، وممكن تكون صدق أو كذب.",
+  sayda: "صِيدَة: صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
+  khasmain: "خصمين: صاحبها يعرف لاعبين على طرفين مختلفين.",
+  sudfa: "مواجهة: يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
+  eteraf: "نقطة تفتيش: يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
 };
 
 function shuffle<T>(arr: T[]): T[] {
@@ -126,10 +126,10 @@ export class Room {
     // (sessionStorage identity dies with the tab, so this is the recovery path)
     const lost = this.seats.find((s) => !s.connected && s.name === norm);
     if (lost) { lost.connected = true; return { ok: true, id: lost.id }; }
-    if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت — إذا طاح اتصالك، ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
-    if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة — الحد الأقصى ١٠ لاعبين" };
+    if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت، إذا طاح اتصالك ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
+    if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة، الحد الأقصى ١٠ لاعبين" };
     // names must be unique: they're the rejoin key (and ambiguity kills deduction talk)
-    if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ — اختر اسم ثاني" };
+    if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ، اختر اسم ثاني" };
     const id = randomUUID();
     this.seats.push({ id, name: norm, socketId: null, connected: true });
     return { ok: true, id };
@@ -453,15 +453,15 @@ export class Room {
       case "khabar":
         // ALWAYS the effective (post-flip) team — «الخبر ما يكذب» even across a منقلب,
         // regardless of turn order. (مواجهة stays time-aware; it's a live comparison.)
-        return { type: card.type, title, body: `جاك علم من مصدر موثوق — ${nm(card.aboutPlayerId)} من ${TEAM_LABEL[card.aboutTeam]}.`, teamLogo: card.aboutTeam };
+        return { type: card.type, title, body: `جاك علم من مصدر موثوق: ${nm(card.aboutPlayerId)} من ${TEAM_LABEL[card.aboutTeam]}.`, teamLogo: card.aboutTeam };
       case "shakhsana": return { type: card.type, title, body: `هدفك الوحيد: ورّط ${nm(card.targetId)} بأي طريقة. إذا انسجن هو، تفوز. إذا انسجن غيره، تخسر حتى لو فريقك فاز.`, advice: `قل إنه جاك خبر إن ${nm(card.targetId)} من العملاء.` };
-      case "habib": return { type: card.type, title, body: `فوز مشروط: وقعت في حب ${nm(card.belovedId)} — ما تفوز إلا إذا هو فاز.`, advice: `افزع له وقل إن جاك خبر إن ${nm(card.belovedId)} من الجماعة.` };
-      case "munqalib": return { type: card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[card.flippedTo]} — تفوز إذا فاز فريقك الجديد.`, teamLogo: card.flippedTo };
-      case "intihari": return { type: card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير — ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
-      case "sayda": return { type: card.type, title, body: `صدت ${nm(card.pair[0])} و ${nm(card.pair[1])} واكتشفت إنهم في نفس الفريق — بس ما تدري أي فريق.` };
-      case "khasmain": return { type: card.type, title, body: `${nm(card.pair[0])} و ${nm(card.pair[1])} ضد بعض — بس ما تدري مين مع أي فريق.` };
-      case "sudfa": return { type: card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل — انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
-      case "eteraf": return { type: card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك لواحد. اختر مين تبلّغه وبتوصله رسالة سرّية.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName} — بانتظاره يفتحها ويسكّرها.` : undefined };
+      case "habib": return { type: card.type, title, body: `فوز مشروط: وقعت في حب ${nm(card.belovedId)}، ما تفوز إلا إذا هو فاز.`, advice: `افزع له وقل إن جاك خبر إن ${nm(card.belovedId)} من الجماعة.` };
+      case "munqalib": return { type: card.type, title, body: `جحدت ${TEAM_LABEL[p.originalTeam]} وانضميت ${TEAM_LABEL_LAM[card.flippedTo]}، تفوز إذا فاز فريقك الجديد.`, teamLogo: card.flippedTo };
+      case "intihari": return { type: card.type, title, body: `فوز مشروط: وصلك أمر من الرأس الكبير، ما تفوز إلا إذا انت انسجنت. ولو انسجنت، تحرق الجولة على الفريقين وتكسبها لحالك.`, advice: `اتهم أكثر من شخص بدون أي دليل وخلّك شبهة.` };
+      case "sayda": return { type: card.type, title, body: `صدت ${nm(card.pair[0])} و ${nm(card.pair[1])} واكتشفت إنهم في نفس الفريق بس ما تدري أي فريق.` };
+      case "khasmain": return { type: card.type, title, body: `${nm(card.pair[0])} و ${nm(card.pair[1])} ضد بعض بس ما تدري مين مع أي فريق.` };
+      case "sudfa": return { type: card.type, title, body: `اختر لاعب عشان تشوفون إذا واحد منكم عميل، انت واللي تختاره بس تشوفون النتيجة.`, needsPick: true, pickedName, result: picked != null ? `النتيجة: ${sudfaResult(p.team, this.teamAsRead(picked))}` : undefined, acked: this.opAcks.has(seat) };
+      case "eteraf": return { type: card.type, title, body: `عند نقطة التفتيش لازم تكشف فريقك لواحد. اختر مين تبلّغه وبتوصله رسالة سرّية.`, needsPick: true, pickedName, result: picked != null ? `أرسلت رسالتك لـ ${pickedName}، بانتظاره يفتحها ويسكّرها.` : undefined };
     }
   }
 }

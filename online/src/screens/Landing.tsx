@@ -19,7 +19,6 @@ export function Landing() {
         <LandingMenu />
         {notice && <div className="warn anim-pop">{notice}</div>}
         <div className="logo-title big anim-pop">خائن الديرة</div>
-        <div className="muted center anim-rise d1">لعبة الخداع — أونلاين · من ٥ إلى ١٠ لاعبين</div>
         <input className="input anim-rise d2" placeholder="اسمك" value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
         <button className="btn anim-rise d3" disabled={!ok} onClick={() => createRoom(name.trim())}>أنشئ غرفة (أنت المضيف)</button>
         <div className="divider anim-rise d3">أو</div>

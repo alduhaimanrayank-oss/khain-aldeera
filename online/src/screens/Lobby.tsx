@@ -28,7 +28,7 @@ function ShareBlock({ code }: { code: string }) {
   };
   return (
     <div className="center stack" style={{ gap: 10 }}>
-      <div className="muted">كود الغرفة — وزّعه على صحبك</div>
+      <div className="muted">كود الغرفة، وزّعه على صحبك</div>
       <div className="code-big anim-pop">{code}</div>
       {mobile ? (
         <>
@@ -73,12 +73,12 @@ export function Lobby({ v }: { v: View }) {
         <div className="setup-fixed anim-rise d2">
           {v.canStart
             ? <>بهالعدد ({v.players.length}): <span className="loyal">{v.players.length - (v.agentCount ?? 0)} جماعة</span> · <span className="agent">{v.agentCount} عملاء</span></>
-            : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين — العملاء تقريبًا الثلث</>}
+            : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين، العملاء تقريبًا الثلث</>}
         </div>
         {host ? (
-          <button className="btn anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل — ${v.players.length}/5`}</button>
+          <button className="btn anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل · ${v.players.length}/5`}</button>
         ) : (
-          <div className="center muted anim-rise d3">{v.canStart ? <>في انتظار المضيف يبدأ<Dots /></> : `بانتظار اكتمال ٥ لاعبين على الأقل — ${v.players.length}/5`}</div>
+          <div className="center muted anim-rise d3">{v.canStart ? <>في انتظار المضيف يبدأ<Dots /></> : `بانتظار اكتمال ٥ لاعبين على الأقل · ${v.players.length}/5`}</div>
         )}
         <button className="btn link" onClick={leave}>خروج</button>
       </div>

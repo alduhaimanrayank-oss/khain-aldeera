@@ -18,7 +18,7 @@ export function App() {
     <>
       {/* mid-game connection drop: socket.io auto-reconnects + net.ts rejoins by
           saved identity — this just tells the player it's happening, not frozen */}
-      {!connected && <div className="reconnect-banner">انقطع الاتصال — نحاول نرجّعك<Dots /></div>}
+      {!connected && <div className="reconnect-banner">انقطع الاتصال، نحاول نرجّعك<Dots /></div>}
       <Screen v={view} />
     </>
   );

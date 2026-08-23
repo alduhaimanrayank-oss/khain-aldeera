@@ -61,7 +61,7 @@ export function Assignments({ v }: { v: View }) {
         <div className={`team-title ${v.myTeam} anim-pop d1`}>{TEAM[v.myTeam!]}</div>
         <div className="note anim-rise d2">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل." : "تربح إذا انسجن بريء."}</div>
         {v.teammates && (
-          <div className="result-line anim-rise d3">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
+          <div className="result-line anim-rise d3">{matesLabel}: <b>{mates.length ? mates.join("، ") : "(انت لحالك)"}</b></div>
         )}
         <div className="muted anim-rise d3">حفظت فريقك؟ كمّل.</div>
         <button className="btn anim-rise d4" onClick={() => emit("assign:ready")}>متابعة ←</button>

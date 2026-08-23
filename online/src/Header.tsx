@@ -27,7 +27,7 @@ export function Header({ v }: { v: View }) {
       {open && (
         <div className="menu-panel">
           <button className="menu-item" onClick={() => pick("howto")}><RulesIcon /><span>كيف نلعب؟</span></button>
-          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>الأدوار</span></button>
+          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>العمليات</span></button>
           <button className="menu-item" onClick={() => pick("rules")}><RulesIcon /><span>القوانين</span></button>
           <button className="menu-item" onClick={() => pick("settings")}><GearIcon /><span>الإعدادات</span></button>
         </div>
@@ -53,7 +53,7 @@ export function LandingMenu() {
       {open && (
         <div className="menu-panel">
           <button className="menu-item" onClick={() => pick("howto")}><RulesIcon /><span>كيف نلعب؟</span></button>
-          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>الأدوار</span></button>
+          <button className="menu-item" onClick={() => pick("roles")}><TeamIcon /><span>العمليات</span></button>
           <button className="menu-item" onClick={() => pick("rules")}><RulesIcon /><span>القوانين</span></button>
           <button className="menu-item" onClick={() => pick("about")}><GearIcon /><span>عن اللعبة</span></button>
         </div>
@@ -72,7 +72,7 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
   return (
     <Overlay title="عن اللعبة" onClose={onClose}>
       <div className="note" style={{ textAlign: "right", lineHeight: 2 }}>
-        <b>خائن الديرة</b> — لعبة خداع سعودية، تُلعب مع الأصحاب أونلاين.
+        <b>خائن الديرة</b> لعبة خداع سعودية، تُلعب مع الأصحاب أونلاين.
       </div>
       <div className="op-title" style={{ fontSize: 20 }}>الخصوصية</div>
       <div className="reason" style={{ lineHeight: 1.9 }}>
@@ -92,7 +92,7 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
   return (
     <Overlay title="الإعدادات" onClose={onClose}>
       <button className="btn ghost" onClick={() => { const m = !mute; setMuted(m); setMute(m); if (!m) sfx.tick(); }}>
-        الصوت: {mute ? "مطفي — اضغط تشغّله" : "شغال — اضغط تطفيه"}
+        الصوت: {mute ? "مطفي، اضغط تشغّله" : "شغال، اضغط تطفيه"}
       </button>
       {v.phase !== "lobby" && (confirm ? (
         <div className="stack">
@@ -103,7 +103,7 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
           </div>
         </div>
       ) : (
-        <button className="btn ghost" onClick={() => setConfirm(true)}><RestartIcon /> إعادة اللعبة — بنفس اللاعبين</button>
+        <button className="btn ghost" onClick={() => setConfirm(true)}><RestartIcon /> إعادة اللعبة بنفس اللاعبين</button>
       ))}
       <button className="btn ghost" onClick={leave}>خروج من الغرفة</button>
       <div className="muted center" style={{ fontSize: 12 }}>خائن الديرة · النسخة {APP_VERSION}</div>
@@ -113,28 +113,28 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
 
 // الأدوار: your own team (private) on top, then a reference of every card in the game
 const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { name: string; desc: string }[] }[] = [
-  { kind: "telegram", name: "برقية", desc: "معلومة عن فريق لاعب ثاني — بس صاحبها ممكن يصدق وممكن يكذب." },
-  { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق — بدون ما تعرف أي فريق." },
+  { kind: "telegram", name: "برقية", desc: "يعطيك معلومة عن فريق لاعب ثاني بس صاحبها ممكن يصدق وممكن يكذب." },
+  { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق بدون ما تعرف أي فريق." },
   { kind: "khasmain", name: "خصمين", desc: "تعرف إن لاعبين اثنين (غيرك) ضد بعض." },
   { kind: "sudfa", name: "مواجهة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
-  { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية — والطاولة تعرف مين بلّغت." },
+  { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية، والطاولة تعرف مين بلّغت." },
 ];
 
 export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
   const mates = v?.teammates ?? [];
   const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
-    <Overlay title="الأدوار" onClose={onClose}>
+    <Overlay title="العمليات" onClose={onClose}>
       {v?.myTeam && (
         <div className="stack center">
-          <div className="share-note">فريقك — لك انت بس، سكّرها قبل لا أحد يشوف</div>
+          <div className="share-note">فريقك لك انت بس، سكّرها قبل لا أحد يشوف</div>
           <img className="team-coin team-logo" src={coin(v.myTeam)} width={90} height={90} alt="" />
           <div className={`team-title big ${v.myTeam}`}>{TEAM[v.myTeam]}</div>
           {v.flipped && (
-            <div className="result-line alt">انقلبت — جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
+            <div className="result-line alt">انقلبت، جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
           )}
           {v.teammates && (
-            <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "— (انت لحالك)"}</b></div>
+            <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "(انت لحالك)"}</b></div>
           )}
           <div className="divider" />
         </div>
@@ -146,7 +146,7 @@ export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
             <b>{g.name}</b>
             <div className="reason">{g.desc}</div>
             {g.subs?.map((s) => (
-              <div className="role-sub" key={s.name}><b>{s.name}</b> — {s.desc}</div>
+              <div className="role-sub" key={s.name}><b>{s.name}</b>: {s.desc}</div>
             ))}
           </div>
         </div>
@@ -157,12 +157,11 @@ export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
 
 export function RulesPanel({ onClose }: { onClose: () => void }) {
   const rules = [
-    "اللعبة من ٥ إلى ١٠ لاعبين — والعملاء تقريبًا ثلث المجلس.",
+    "اللعبة من ٥ إلى ١٠ لاعبين، والعملاء تقريبًا ثلث المجلس.",
     "فريقين سريين: الجماعة والعملاء. العملاء يعرفون بعض، والجماعة لا.",
     "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها المجلس المفتوح، بعدها تصويت سري.",
     "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",
-    "التعادل ما يسجن أحد — ويفوز العملاء.",
-    "البرقية معلومة عن فريق لاعب — بس ممكن صاحبها يكذب، فوزنوا كلامكم.",
+    "التعادل ما يسجن أحد ويفوز العملاء.",
   ];
   return (
     <Overlay title="القوانين" onClose={onClose}>

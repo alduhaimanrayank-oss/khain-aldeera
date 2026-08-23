@@ -38,10 +38,10 @@ function Bystander({ v }: { v: View }) {
       </div>
       <div className="muted anim-rise d2">{t.publicDesc}</div>
       {t.publicKind === "eteraf" && t.targetName && (
-        <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> برسالة سرّية — بس هم الاثنين يدرون وش فيها</div>
+        <div className="note anim-rise">يبلّغ <b style={{ color: "var(--sand)" }}>{t.targetName}</b> برسالة سرّية بس هم الاثنين يدرون وش فيها</div>
       )}
       {t.publicKind === "sudfa" && t.targetName && (
-        <div className="note anim-rise">اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b> — يشوفون النتيجة مع بعض، وانتم لا</div>
+        <div className="note anim-rise">اختار <b style={{ color: "var(--sand)" }}>{t.targetName}</b>، يشوفون النتيجة مع بعض وانتم لا</div>
       )}
     </>
   );
@@ -154,7 +154,7 @@ function SudfaPanel({ withName, text, acked }: { withName: string; text?: string
       <div className="share-note anim-rise">انت و <b>{withName}</b> تشوفون نفس الشاشة</div>
       {text && <div className="result-line anim-pop d1">{text}</div>}
       {acked ? (
-        <div className="muted anim-rise">✓ اعتمدت — بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور<Dots /></div>
+        <div className="muted anim-rise">✓ اعتمدت، بانتظار <b>{withName}</b> يعتمد عشان ينتقل الدور<Dots /></div>
       ) : (
         <button className="btn anim-rise d2" onClick={() => emit("op:ack")}>اعتمدت ✓</button>
       )}
