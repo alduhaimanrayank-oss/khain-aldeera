@@ -1,0 +1,20 @@
+# Render Blueprint for خائن الديرة (online). One always-on web service.
+# The whole repo is cloned; the app lives in online/ (which imports the shared
+# engine from ../../src). NODE_ENV=production disables the DEMO_DEAL backdoor and
+# is why the build must install devDeps explicitly (vite to build, tsx to run).
+services:
+  - type: web
+    name: khain-aldeera
+    runtime: node
+    plan: free
+    branch: master
+    rootDir: online
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
