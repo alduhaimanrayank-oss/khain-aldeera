@@ -18,11 +18,22 @@ export function agentCountFor(n: number): number {
 }
 
 /**
- * Subtype shares WITHIN a برقية (telegram). Each telegram is drawn
- * independently with these weights (reroll of capped duplicates slightly
- * favours خبر, so the weights are tuned against a 200k-deal simulation).
- * Per-PLAYER odds at 5 players:
+ * Card packs. The BASE game keeps برقية as a plain tip (خبر only) + the four
+ * revealed ops — simple and teachable. The «توسعة» expansion re-enables the
+ * conditional/flip/spoiler telegrams. Engine default is "full" so every test
+ * keeps validating the expansion; the game surfaces opt into "base".
+ */
+export type CardPack = "base" | "full";
+export const PACK_TELEGRAMS: Record<CardPack, TelegramCardType[]> = {
+  base: ["khabar"],
+  full: ["khabar", "shakhsana", "habib", "munqalib", "intihari"],
+};
+
+/**
+ * Subtype shares WITHIN a برقية (telegram), when its subtype is enabled by the
+ * pack. Tuned against a 200k-deal simulation. Per-PLAYER odds (full pack, 5p):
  *   خبر ~21% · حقد 5% · غرام 5% · المنقلب 2% · انتحاري 2%
+ * In the base pack only خبر is enabled, so every برقية is a tip.
  */
 const TELEGRAM_WEIGHTS: [TelegramCardType, number][] = [
   ["khabar", 58.5],
@@ -54,14 +65,17 @@ function revealedCount(n: number, rng: Rng): number {
  * capped type (المنقلب/انتحاري/حبيب) per round: a duplicate of a capped type is
  * re-rolled until a non-duplicate appears (خبر/حقد are always available).
  */
-function buildTelegramTypes(count: number, rng: Rng): TelegramCardType[] {
+function buildTelegramTypes(count: number, rng: Rng, enabled: TelegramCardType[]): TelegramCardType[] {
+  const weights = TELEGRAM_WEIGHTS.filter(([t]) => enabled.includes(t));
   const out: TelegramCardType[] = [];
   const usedCap = new Set<TelegramCardType>();
   for (let i = 0; i < count; i++) {
-    let t: TelegramCardType;
+    let t: TelegramCardType, tries = 0;
+    // reroll capped-type duplicates, but bail after a few tries so a pathological
+    // pack (only capped types enabled) can't spin forever — it just repeats then.
     do {
-      t = pickWeighted(TELEGRAM_WEIGHTS, rng);
-    } while (CAPPED_ONCE.includes(t) && usedCap.has(t));
+      t = pickWeighted(weights, rng);
+    } while (CAPPED_ONCE.includes(t) && usedCap.has(t) && ++tries < 32);
     if (CAPPED_ONCE.includes(t)) usedCap.add(t);
     out.push(t);
   }
@@ -74,11 +88,11 @@ function buildRevealedTypes(count: number, rng: Rng): RevealedCardType[] {
 }
 
 /** Decide the multiset of card types and shuffle it across player slots. */
-export function dealCardTypes(n: number, rng: Rng): CardType[] {
+export function dealCardTypes(n: number, rng: Rng, pack: CardPack = "full"): CardType[] {
   const r = revealedCount(n, rng);
   const t = n - r;
   const types: CardType[] = [
-    ...buildTelegramTypes(t, rng),
+    ...buildTelegramTypes(t, rng, PACK_TELEGRAMS[pack]),
     ...buildRevealedTypes(r, rng),
   ];
   return shuffle(types, rng);
@@ -167,6 +181,7 @@ export function dealRound(
   names: string[],
   rng: Rng,
   agentCountOverride?: number,
+  pack: CardPack = "full",
 ): DealResult {
   const n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
@@ -188,7 +203,7 @@ export function dealRound(
     team: teams[i],
   }));
 
-  const cardTypes = dealCardTypes(n, rng);
+  const cardTypes = dealCardTypes(n, rng, pack);
 
   // Guard: a المنقلب must never be the SOLE member of its team — flipping it
   // would empty a team (0 agents/loyalists), breaking the game & info cards.

@@ -213,7 +213,9 @@ const EMBLEMS = `<div class="emblems"><div class="emblem">${coin("loyalists",76)
 const TELEGRAM_TYPES = ["khabar","shakhsana","habib","munqalib","intihari"];
 const REVEALED_TYPES = ["sayda","khasmain","sudfa","eteraf"];
 const CONDITIONAL    = ["shakhsana","habib","intihari"];
-const TELEGRAM_WEIGHTS = [["khabar",58.5],["shakhsana",15],["habib",15],["munqalib",5.7],["intihari",5.8]];
+// BASE game: برقية = خبر tip only. (Expansion cards حقد/غرام/خائن/انتحاري kept in
+// the win-logic below but not dealt — a later toggle re-adds them.)
+const TELEGRAM_WEIGHTS = [["khabar",100]];
 const MIN = 5, MAX = 10;
 
 const isTelegram   = t => TELEGRAM_TYPES.includes(t);
@@ -592,7 +594,7 @@ function discussionScreen(){
     return `<div class="player-row"><span class="name">${esc(p.name)}</span><span class="pill ${k==="telegram"?"neutral":""}">${opIcon(k)}${PUBLIC_LABEL[k]}</span></div>`;
   }).join("");
   return `<div class="col" style="flex:1">
-    <div class="card col"><div class="big">مجلس مفتوح</div><div class="note">هذي عمليات الطاولة المكشوفة. البرقيات نوعها مخفي. اتناقشوا، شكّوا، وبعدها صوّتوا.</div></div>
+    <div class="card col"><div class="big">مجلس مفتوح</div><div class="note">هذي عمليات الطاولة المكشوفة. البرقيات محتواها مخفي — صاحبها ممكن يصدق وممكن يكذب. اتناقشوا، شكّوا، وبعدها صوّتوا.</div></div>
     <div class="col">${rows}</div>
     <div class="spacer"></div>
     <button class="btn hold" data-hold="goVoting"><span class="hold-fill"></span><span class="hold-label">ابدأوا التصويت</span></button>

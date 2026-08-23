@@ -19,7 +19,8 @@ export function initialState(): GameState {
 }
 
 function deal(names: string[], agentCount?: number): GameState {
-  const dealt = dealRound(names, createRng(randomSeed()), agentCount);
+  // BASE game (برقية = خبر tip + revealed ops); expansion cards are a later toggle
+  const dealt = dealRound(names, createRng(randomSeed()), agentCount, "base");
   return {
     phase: "teamReveal",
     players: dealt.players,

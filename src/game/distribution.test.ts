@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { agentCountFor, dealRound } from "./distribution";
-import { isConditionalWin, Player, Team } from "../types";
+import { isConditionalWin, isTelegram, Player, Team } from "../types";
 import { createRng } from "./rng";
 
 const NAMES = (n: number) => Array.from({ length: n }, (_, i) => `لاعب ${i + 1}`);
@@ -34,6 +34,27 @@ describe("dealRound — basic invariants", () => {
   it("rejects out-of-range player counts", () => {
     expect(() => dealRound(NAMES(4), createRng(1))).toThrow();
     expect(() => dealRound(NAMES(11), createRng(1))).toThrow();
+  });
+
+  it("BASE pack: برقية is ALWAYS خبر — no expansion cards dealt", () => {
+    for (let seed = 0; seed < 400; seed++) {
+      const n = 5 + (seed % 6);
+      const { players } = dealRound(NAMES(n), createRng(seed * 13 + 1), undefined, "base");
+      for (const p of players) {
+        // every telegram must be خبر; none of the expansion subtypes appear
+        if (isTelegram(p.card.type)) expect(p.card.type).toBe("khabar");
+        expect(["shakhsana", "habib", "munqalib", "intihari"]).not.toContain(p.card.type);
+      }
+    }
+  });
+
+  it("FULL pack still deals the expansion cards (kept for the later toggle)", () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 2000; seed++) {
+      const { players } = dealRound(NAMES(7), createRng(seed * 7 + 3), undefined, "full");
+      players.forEach((p) => seen.add(p.card.type));
+    }
+    for (const t of ["shakhsana", "habib", "munqalib", "intihari"]) expect(seen).toContain(t);
   });
 });
 

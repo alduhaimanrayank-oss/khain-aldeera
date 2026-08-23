@@ -9,7 +9,7 @@ import type { View, RoomPhase, CardView } from "../shared/protocol";
 
 // What the table is told (on hover) about each public operation — never the secret content.
 const PUBLIC_DESC: Record<PublicCardKind, string> = {
-  telegram: "برقية سرّية — نوعها مخفي عن الطاولة، صاحبها بس يدري وش فيها.",
+  telegram: "برقية — عند صاحبها معلومة عن فريق لاعب، وممكن تكون صدق أو كذب.",
   sayda: "صِيدَة — صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
   khasmain: "خصمين — صاحبها يعرف لاعبين على طرفين مختلفين.",
   sudfa: "مواجهة — يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
@@ -170,7 +170,9 @@ export class Room {
   private deal(agentCount?: number): { players: Player[] } {
     // review-only backdoor: never active in production, even if the env leaks in
     if (process.env.DEMO_DEAL && process.env.NODE_ENV !== "production" && this.seats.length === 5) return demoDeal();
-    return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount);
+    // BASE game: برقية is a plain خبر tip + the four revealed ops. The «توسعة»
+    // expansion (حقد/غرام/خائن/انتحاري) is a later toggle → pass "full" then.
+    return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount, "base");
   }
 
   start(by: string): boolean {
