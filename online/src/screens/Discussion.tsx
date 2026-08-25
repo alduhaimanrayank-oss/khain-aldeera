@@ -26,7 +26,7 @@ export function Discussion({ v }: { v: View }) {
     <div className="screen">
       <Header v={v} />
       <div className="card stack">
-        <div className="op-title xl center anim-pop">المجلس المفتوح</div>
+        <div className="op-title xl center anim-pop">مجلس مفتوح</div>
         {timerRunning && <Countdown seconds={v.discussionSecondsLeft!} />}
         <div className="list">
           {v.board!.map((b, i) => (

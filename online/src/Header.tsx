@@ -79,8 +79,9 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
         ما نجمع أي بيانات شخصية. اسمك يُحفظ مؤقتًا في ذاكرة الخادم طول الجولة بس، وينمسح لما تنتهي الغرفة. ما فيه حسابات ولا تتبّع.
       </div>
       <div className="op-title" style={{ fontSize: 20 }}>تواصل / أبلغ عن مشكلة</div>
-      {/* TODO(before public): replace with a real email or feedback-form URL */}
-      <div className="reason">(يُضاف قبل النشر)</div>
+      <div className="reason">
+        <a href="mailto:usalduhaiman@gmail.com" style={{ color: "var(--sand)", direction: "ltr", display: "inline-block" }}>usalduhaiman@gmail.com</a>
+      </div>
       <div className="muted center">النسخة {APP_VERSION}</div>
     </Overlay>
   );
@@ -159,7 +160,7 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
   const rules = [
     "اللعبة من ٥ إلى ١٠ لاعبين، والعملاء تقريبًا ثلث المجلس.",
     "فريقين سريين: الجماعة والعملاء. العملاء يعرفون بعض، والجماعة لا.",
-    "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها المجلس المفتوح، بعدها تصويت سري.",
+    "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها مجلس مفتوح، بعدها تصويت سري.",
     "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",
     "التعادل ما يسجن أحد ويفوز العملاء.",
   ];
