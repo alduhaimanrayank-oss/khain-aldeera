@@ -7,7 +7,9 @@ createRoot(document.getElementById("root")!).render(
   <ErrorBoundary><App /></ErrorBoundary>,
 );
 
-// PWA: register the no-op service worker so phones can install the game
-if ("serviceWorker" in navigator && !location.hostname.includes("localhost")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+// The online build is a plain WEBSITE now (the installable app lives in the
+// pass-and-play build). Unregister any service worker left from the PWA era so
+// phones that installed it before don't keep serving a stale cached version.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
 }

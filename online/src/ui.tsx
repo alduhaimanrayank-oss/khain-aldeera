@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
 
-// true on the "mobile/app" side of the app↔website split — an installed PWA or a
-// narrow screen. Same signal the CSS uses, so visuals and behaviour stay in sync.
-const MOBILE_Q = "(display-mode: standalone), (max-width: 640px)";
+// true on phone-sized screens. Same signal the CSS uses, so visuals and
+// behaviour (e.g. lobby QR vs copy-link) stay in sync.
+const MOBILE_Q = "(max-width: 640px)";
 export function useIsMobile() {
   const [m, setM] = useState(() => window.matchMedia(MOBILE_Q).matches);
   useEffect(() => {

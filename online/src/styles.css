@@ -60,6 +60,8 @@ body::before {
   padding: 14px; color: var(--text); font-size: 16px; font-family: inherit; }
 .input.mono { font-family: var(--display); letter-spacing: 6px; text-align: center; font-size: 22px; }
 .divider { text-align: center; color: var(--muted); font-size: 13px; }
+/* room code rendered inline inside invite copy */
+.mono-code { font-family: var(--display); color: var(--sand); font-size: 17px; letter-spacing: 3px; }
 
 .btn { appearance: none; border: none; border-radius: 14px; padding: 15px 18px; font-size: 17px; font-weight: 700;
   font-family: inherit; color: #2a1d12; background: linear-gradient(180deg, #e3c79b, var(--sand)); cursor: pointer;
@@ -224,11 +226,11 @@ body::before {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
 }
 
-/* ---- APP identity (installed PWA or any phone-sized screen) --------------
-   The app is deliberately its OWN look, distinct from the website:
-   the ORIGINAL portrait alley artwork + dark-glass surfaces + pill buttons,
-   while the desktop website keeps the landscape art + opaque parchment. */
-@media (display-mode: standalone), (max-width: 640px) {
+/* ---- phones: same website, responsive ------------------------------------
+   One design language everywhere. Narrow screens only swap the ART for the
+   portrait alley crop (the landscape art crops badly at phone ratios) and get
+   the lantern glow that belongs to that artwork. */
+@media (max-width: 640px) {
   body::before {
     background:
       linear-gradient(180deg, rgba(20,13,7,.25) 0%, rgba(20,13,7,.45) 55%, rgba(16,10,5,.88) 100%),
@@ -240,19 +242,6 @@ body::before {
     background: radial-gradient(60% 30% at 50% 8%, rgba(230,180,110,.16), transparent 70%);
     animation: lantern 7s ease-in-out infinite;
   }
-  .card { background: rgba(22, 14, 7, .58); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px);
-    border: 1px solid rgba(217, 184, 138, .22); border-radius: 20px; box-shadow: 0 12px 32px #000a; }
-  .card.clear { background: rgba(22, 14, 7, .38); }
-  .prow, .setup-fixed, .msg-closed, .role-row { background: rgba(46, 32, 20, .55); border-color: rgba(217, 184, 138, .16); }
-  .choice { background: rgba(46, 32, 20, .6); border-color: rgba(217, 184, 138, .2); border-radius: 14px; }
-  .input { background: rgba(18, 11, 6, .55); border-color: rgba(217, 184, 138, .22); border-radius: 16px; }
-  .btn { border-radius: 999px; }
-  .icon-btn { border-radius: 999px; background: rgba(46, 32, 20, .6); }
-  .code-chip { background: rgba(46, 32, 20, .6); }
-  .menu-panel { background: rgba(24, 16, 9, .92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 16px; }
-  .panel-card { border-radius: 20px; }
-  .result-line { background: rgba(92, 110, 58, .22); }
-  .result-line.alt { background: rgba(138, 59, 46, .22); }
 }
 @keyframes lantern { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 
