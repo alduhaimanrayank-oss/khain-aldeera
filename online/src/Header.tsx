@@ -114,7 +114,7 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
 
 // الأدوار: your own team (private) on top, then a reference of every card in the game
 const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { name: string; desc: string }[] }[] = [
-  { kind: "telegram", name: "برقية", desc: "يعطيك معلومة عن فريق لاعب ثاني بس صاحبها ممكن يصدق وممكن يكذب." },
+  { kind: "telegram", name: "برقية", desc: "توصلك معلومة عن وظيفة أحد اللاعبين." },
   { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق بدون ما تعرف أي فريق." },
   { kind: "khasmain", name: "خصمين", desc: "تعرف إن لاعبين اثنين (غيرك) ضد بعض." },
   { kind: "sudfa", name: "مواجهة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
