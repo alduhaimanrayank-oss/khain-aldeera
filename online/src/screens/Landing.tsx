@@ -15,7 +15,8 @@ export function Landing() {
   const [scanning, setScanning] = useState(false);
   const [err, setErr] = useState("");
   const [notice] = useState(takeNotice); // one-shot, e.g. «طردك المضيف»
-  const [intro, setIntro] = useState(() => !hasOnboarded()); // first-launch tutorial
+  // first-launch tutorial — but a scanned QR goes straight to the name box, and the lobby shows it instead
+  const [intro, setIntro] = useState(() => !hasOnboarded() && inviteCode() === null);
   const ok = name.trim().length > 0;
   const join = (c = code) => joinRoom(c, name.trim(), (r) => setErr(r.ok ? "" : r.error || "خطأ"));
   const canJoin = ok && code.trim().length === 4;

@@ -39,8 +39,10 @@ export interface View {
   you: { seat: number; name: string; isHost: boolean };
   players: PublicPlayer[];
 
+  // lobby + council: how many عملاء are at the table (public — everyone reasons with it)
+  agentCount?: number;
   // lobby
-  agentCount?: number; // العملاء ≈ الثلث للعدد الحالي (server-computed, display only)
+  agentMax?: number; // the most the host may pick for this many players
   canStart?: boolean;
 
   // private, present in EVERY in-game phase: your team + agent teammates
@@ -81,6 +83,7 @@ export interface C2S {
   "room:join": (p: { code: string; name: string }, cb: (r: { ok: boolean; playerId?: string; error?: string }) => void) => void;
   "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
   "room:leave": () => void; // «خروج» — give up my seat (lobby) / mark me gone (mid-game)
+  "host:setAgents": (p: { count: number }) => void; // lobby only: how many عملاء (1–3)
   "host:start": () => void;
   "assign:ready": () => void; // continued past my assignment (simultaneous)
   "host:startOperations": () => void; // host advances from the ops-intro screen

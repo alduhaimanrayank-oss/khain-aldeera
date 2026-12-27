@@ -33,6 +33,13 @@ export function useOutsideClose<T extends HTMLElement>(active: boolean, onClose:
 
 export const TEAM: Record<string, string> = { agents: "العملاء", loyalists: "الجماعة" };
 export const TEAM_LAM: Record<string, string> = { agents: "للعملاء", loyalists: "للجماعة" };
+/** Arabic counts one and two without a number: «عميل واحد» · «عميلين» · «3 عملاء». */
+export const agentsWord = (n: number) => (n === 1 ? "عميل واحد" : n === 2 ? "عميلين" : `${n} عملاء`);
+/** An agent's private line: who is with them. */
+export function Mates({ names }: { names: string[] }) {
+  if (!names.length) return <b>انت العميل الوحيد</b>;
+  return <>{names.length === 1 ? "العميل اللي معك" : "العملاء اللي معك"}: <b>{names.join("، ")}</b></>;
+}
 export const coin = (team: string) => (team === "agents" ? "/logo-agents.png" : "/logo-loyalists.png");
 
 // Single source of truth for the results ceremony timing. The coin-spin duration

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { emit } from "../net";
 import { Header } from "../Header";
-import { Dots, TEAM, coin, SkipButton } from "../ui";
+import { Dots, Mates, TEAM, coin, SkipButton } from "../ui";
 import type { View } from "../../shared/protocol";
 
 export function Assignments({ v }: { v: View }) {
@@ -51,8 +51,6 @@ export function Assignments({ v }: { v: View }) {
   }
 
   // 2) the assigned team
-  const mates = v.teammates ?? [];
-  const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
     <div className="screen">
       <Header v={v} />
@@ -60,9 +58,7 @@ export function Assignments({ v }: { v: View }) {
         <img className="team-coin team-logo anim-coin" src={coin(v.myTeam!)} width={150} height={150} alt="" />
         <div className={`team-title ${v.myTeam} anim-pop d1`}>{TEAM[v.myTeam!]}</div>
         <div className="note anim-rise d2">{v.myTeam === "loyalists" ? "تربح إذا انسجن عميل." : "تربح إذا انسجن بريء."}</div>
-        {v.teammates && (
-          <div className="result-line anim-rise d3">{matesLabel}: <b>{mates.length ? mates.join("، ") : "(انت لحالك)"}</b></div>
-        )}
+        {v.teammates && <div className="result-line anim-rise d3"><Mates names={v.teammates} /></div>}
         <div className="muted anim-rise d3">حفظت فريقك؟ كمّل.</div>
         <button className="btn anim-rise d4" onClick={() => emit("assign:ready")}>متابعة ←</button>
         <button className="btn link anim-rise d4" onClick={() => setStep("intro")}>رجوع</button>

@@ -3,7 +3,8 @@ import QR from "qrcode";
 import { emit, leave } from "../net";
 import { sfx } from "../sound";
 import { Header } from "../Header";
-import { Dots } from "../ui";
+import { Dots, agentsWord } from "../ui";
+import { Onboarding, hasOnboarded, setOnboarded } from "../Onboarding";
 import { isTouch } from "../device";
 import { joinLink } from "../invite";
 import type { View } from "../../shared/protocol";
@@ -45,8 +46,37 @@ function ShareBlock({ code }: { code: string }) {
   );
 }
 
+// how many عملاء: the host taps, everyone sees. Untouched, it follows the table size.
+const AGENT_CHOICES: [number, string][] = [[1, "١"], [2, "٢"], [3, "٣"]];
+function AgentsBlock({ v }: { v: View }) {
+  const agents = v.agentCount!;
+  return (
+    <div className="setup-fixed stack anim-rise d1">
+      {v.you.isHost && (
+        <>
+          <div>عدد العملاء</div>
+          <div className="row w100" role="group" aria-label="عدد العملاء">
+            {AGENT_CHOICES.map(([n, label]) => (
+              <button key={n} className={`choice ${n === agents ? "sel" : ""}`} aria-pressed={n === agents} disabled={n > v.agentMax!}
+                onClick={() => { sfx.tick(); emit("host:setAgents", { count: n }); }}>{label}</button>
+            ))}
+          </div>
+          {v.agentMax! < 3 && <div className="muted">٣ عملاء تحتاج ٧ لاعبين على الأقل</div>}
+        </>
+      )}
+      <div>
+        {v.canStart
+          ? <>بهالعدد ({v.players.length}): <span className="loyal">{v.players.length - agents} جماعة</span> · <span className="agent">{agentsWord(agents)}</span></>
+          : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين</>}
+      </div>
+    </div>
+  );
+}
+
 export function Lobby({ v }: { v: View }) {
   const host = v.you.isHost;
+  // someone who scanned the QR went straight to the name box; the tutorial waits for them here
+  const [intro, setIntro] = useState(() => !hasOnboarded());
   // gentle chime when the roster grows (someone joined) — not on first render
   const prevCount = useRef(v.players.length);
   useEffect(() => {
@@ -55,9 +85,11 @@ export function Lobby({ v }: { v: View }) {
   }, [v.players.length]);
   return (
     <div className="screen">
+      {intro && <Onboarding onDone={() => { setOnboarded(); setIntro(false); }} />}
       <Header v={v} />
       <div className="card clear stack">
         <ShareBlock code={v.code} />
+        <AgentsBlock v={v} />
         <div className="muted">اللاعبين ({v.players.length}/{v.maxPlayers}):</div>
         <div className="list">
           {v.players.map((p, i) => (
@@ -69,11 +101,6 @@ export function Lobby({ v }: { v: View }) {
               </span>
             </div>
           ))}
-        </div>
-        <div className="setup-fixed anim-rise d2">
-          {v.canStart
-            ? <>بهالعدد ({v.players.length}): <span className="loyal">{v.players.length - (v.agentCount ?? 0)} جماعة</span> · <span className="agent">{v.agentCount} عملاء</span></>
-            : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين، العملاء تقريبًا الثلث</>}
         </div>
         {host ? (
           <button className="btn cta anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل · ${v.players.length}/5`}</button>

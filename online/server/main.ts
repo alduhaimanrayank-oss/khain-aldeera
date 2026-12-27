@@ -139,6 +139,11 @@ io.on("connection", (socket) => {
 
   on("room:leave", () => leaveRoom(socket));
 
+  on("host:setAgents", (...args) => {
+    const p = (args[0] ?? {}) as { count?: unknown };
+    if (typeof p.count !== "number") return;
+    const r = roomOf(socket); if (r) { r.setAgents(socket.data.playerId, p.count); broadcast(r); }
+  });
   on("host:start", act((r, id) => r.start(id)));
   on("assign:ready", act((r, id) => r.assignReadyFor(id)));
   on("host:startOperations", act((r, id) => r.startOperations(id)));

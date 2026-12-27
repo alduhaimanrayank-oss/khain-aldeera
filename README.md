@@ -63,7 +63,7 @@ npm run build && npm start
 
 ```bash
 npm run typecheck && npm test && npm run build   # root
-cd online && npm test                            # tsc + fixtures + phone sleep/wake + smoke + full-game sim
+cd online && npm test                            # tsc + fixtures + phone sleep/wake + agent counts + smoke + full-game sim
 ```
 The engine suite includes property/invariant checks and a 3,000‑game fuzz; the online suite simulates complete rounds against the real server logic.
 

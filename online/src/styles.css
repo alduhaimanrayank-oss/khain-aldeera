@@ -95,7 +95,7 @@ body::before {
   color: #2a1d12; font-size: 24px; font-weight: 800; cursor: pointer; }
 .step:disabled { opacity: .35; }
 .step-val { font-weight: 700; min-width: 180px; text-align: center; }
-.step-val .agent, .team-title.agent, .team-title.agents, .setup-fixed .agent { color: #e79b8d; }
+.step-val .agent, .team-title.agent, .team-title.agents, .setup-fixed .agent, .muted .agent { color: #e79b8d; }
 .step-val .loyal, .team-title.loyal, .team-title.loyalists, .setup-fixed .loyal { color: #b6cf86; }
 .setup-fixed { text-align: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-weight: 700; }
 
@@ -115,6 +115,7 @@ body::before {
 .choice { background: linear-gradient(180deg, rgba(255,240,214,.04), rgba(0,0,0,.06)), var(--surface-2);
   border: 1px solid var(--border); border-radius: 12px; padding: 16px 10px; font-weight: 700; font-size: 16px; font-family: inherit; color: var(--text); cursor: pointer; }
 .choice:active { transform: scale(.97); }
+.choice:disabled { opacity: .35; cursor: not-allowed; }
 .choice.sel { border-color: var(--sand); outline: 2px solid var(--sand); }
 .huge { font-family: var(--display); font-size: 40px; }
 .victory { display: flex; flex-direction: column; align-items: center; gap: 8px; }

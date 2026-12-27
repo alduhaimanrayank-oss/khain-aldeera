@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { emit } from "../net";
 import { Header } from "../Header";
-import { Dots } from "../ui";
+import { Dots, agentsWord } from "../ui";
 import type { View } from "../../shared/protocol";
 
 // local per-second countdown, re-synced whenever the server pushes a new value;
@@ -27,6 +27,7 @@ export function Discussion({ v }: { v: View }) {
       <Header v={v} />
       <div className="card stack">
         <div className="op-title xl center anim-pop">مجلس مفتوح</div>
+        <div className="center muted anim-rise d1">بينكم <b className="agent">{agentsWord(v.agentCount!)}</b></div>
         {timerRunning && <Countdown seconds={v.discussionSecondsLeft!} />}
         <div className="list">
           {v.board!.map((b, i) => (

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { emit, leave } from "./net";
 import { sfx, isMuted, setMuted } from "./sound";
-import { Overlay, OpGlyph, FolderIcon, RestartIcon, TeamIcon, GearIcon, RulesIcon, TEAM, coin, useOutsideClose } from "./ui";
+import { Overlay, Mates, OpGlyph, FolderIcon, RestartIcon, TeamIcon, GearIcon, RulesIcon, TEAM, coin, useOutsideClose } from "./ui";
 import { Onboarding, setOnboarded } from "./Onboarding";
 import { APP_VERSION } from "./version";
 import type { View } from "../shared/protocol";
@@ -122,8 +122,6 @@ const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { n
 ];
 
 export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
-  const mates = v?.teammates ?? [];
-  const matesLabel = mates.length === 1 ? "العميل اللي معك" : "العملاء اللي معك";
   return (
     <Overlay title="العمليات" onClose={onClose}>
       {v?.myTeam && (
@@ -134,9 +132,7 @@ export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
           {v.flipped && (
             <div className="result-line alt">انقلبت، جحدت فريقك الأول وانضميت {v.myTeam === "agents" ? "للعملاء" : "للجماعة"}. ما تعرف مين معك، وهم ما يعرفونك.</div>
           )}
-          {v.teammates && (
-            <div className="result-line">{matesLabel}: <b>{mates.length ? mates.join("، ") : "(انت لحالك)"}</b></div>
-          )}
+          {v.teammates && <div className="result-line"><Mates names={v.teammates} /></div>}
           <div className="divider" />
         </div>
       )}
@@ -158,7 +154,7 @@ export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
 
 export function RulesPanel({ onClose }: { onClose: () => void }) {
   const rules = [
-    "اللعبة من ٥ إلى ١٠ لاعبين، والعملاء تقريبًا ثلث المجلس.",
+    "اللعبة من ٥ إلى ١٠ لاعبين، والمضيف يحدد عدد العملاء من ١ إلى ٣.",
     "فريقين سريين: الجماعة والعملاء. العملاء يعرفون بعض، والجماعة لا.",
     "جولة وحدة وسجين واحد: عمليات سرّية بالدور، بعدها مجلس مفتوح، بعدها تصويت سري.",
     "الجماعة تفوز إذا انسجن عميل. العملاء يفوزون إذا انسجن بريء.",

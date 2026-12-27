@@ -46,7 +46,8 @@ interface Seat {
   connected: boolean;
 }
 
-// 5–10 players; العملاء ≈ الثلث via the engine's agentCountFor(n)
+// 5–10 players. العملاء ≈ الثلث (the engine's agentCountFor) unless the host picks 1–3
+const MAX_AGENTS = 3;
 
 // Legal phase transitions — the state machine is enforced here, not by scattered
 // guards. «assignments» is reachable from every in-game phase (إعادة اللعبة).
@@ -75,6 +76,7 @@ export class Room {
   ownerId: string; // who created the room — the host role returns to them (see settleHost)
   seats: Seat[] = [];
   phase: RoomPhase = "lobby";
+  agentPick: number | null = null; // how many عملاء the host asked for; null = the usual third
   lastActivity = Date.now(); // touched on every event — lets the server sweep dead rooms
   emptySince: number | null = null; // epoch ms since nobody has been connected (null = someone is here)
   game: { players: Player[] } | null = null;
@@ -171,6 +173,17 @@ export class Room {
     else if (!here(this.hostId)) this.hostId = this.seats.find((s) => s.connected)?.id ?? this.hostId;
   }
 
+  // before five have joined, the lobby previews a table of five
+  private tableSize() { return Math.max(this.seats.length, MIN_PLAYERS); }
+  /** الجماعة must outnumber العملاء: a tie already goes to العملاء, so with 3 of 5 or
+   *  3 of 6 الجماعة could never win a vote. */
+  private agentMax() { return Math.min(MAX_AGENTS, Math.ceil(this.tableSize() / 2) - 1); }
+  private agentCount() { return Math.min(this.agentPick ?? agentCountFor(this.tableSize()), this.agentMax()); }
+  setAgents(by: string, count: number) {
+    if (!this.isHost(by) || this.phase !== "lobby") return;
+    if (Number.isInteger(count) && count >= 1 && count <= MAX_AGENTS) this.agentPick = count;
+  }
+
   canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }
 
   /** Single choke point for phase changes: an illegal transition is a BUG —
@@ -186,17 +199,17 @@ export class Room {
 
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; this.discussionEndsAt = null; }
   private beginAssignments() { this.fresh(); this.setPhase("assignments"); }
-  private deal(agentCount?: number): { players: Player[] } {
+  private deal(): { players: Player[] } {
     // review-only backdoor: never active in production, even if the env leaks in
     if (process.env.DEMO_DEAL && process.env.NODE_ENV !== "production" && this.seats.length === 5) return demoDeal();
     // BASE game: برقية is a plain خبر tip + the four revealed ops. The «توسعة»
     // expansion (حقد/غرام/خائن/انتحاري) is a later toggle → pass "full" then.
-    return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), agentCount, "base");
+    return dealRound(this.seats.map((s) => s.name), createRng(randomSeed()), this.agentCount(), "base");
   }
 
   start(by: string): boolean {
     if (!this.isHost(by) || this.phase !== "lobby" || !this.canStart()) return false;
-    this.game = this.deal(); // default split: العملاء ≈ الثلث
+    this.game = this.deal();
     this.beginAssignments();
     return true;
   }
@@ -204,8 +217,7 @@ export class Room {
   // any player can restart mid-game → re-deal the SAME players/names
   restart(by: string): boolean {
     if (this.phase === "lobby" || !this.game || this.seatOf(by) < 0) return false;
-    const keepAgents = this.game.players.filter((p) => p.originalTeam === "agents").length;
-    this.game = this.deal(keepAgents);
+    this.game = this.deal();
     this.beginAssignments();
     return true;
   }
@@ -309,8 +321,7 @@ export class Room {
 
   playAgain(by: string) {
     if (!this.isHost(by) || this.phase !== "results") return;
-    const keepAgents = this.game ? this.game.players.filter((p) => p.originalTeam === "agents").length : undefined;
-    this.game = this.deal(keepAgents);
+    this.game = this.deal();
     this.beginAssignments();
   }
   toLobby(by: string) {
@@ -366,7 +377,8 @@ export class Room {
     };
 
     if (this.phase === "lobby") {
-      base.agentCount = agentCountFor(this.seats.length); // العملاء ≈ الثلث بالعدد الحالي
+      base.agentCount = this.agentCount();
+      base.agentMax = this.agentMax();
       base.canStart = this.canStart();
       return base;
     }
@@ -421,6 +433,8 @@ export class Room {
     }
 
     if (this.phase === "discussion" && this.game) {
+      // as DEALT, so an expansion flip could never leak through this number
+      base.agentCount = this.game.players.filter((p) => p.originalTeam === "agents").length;
       base.board = this.game.players.map((p, i) => {
         const k = publicKind(p.card.type);
         const picked = this.picks.get(i);
