@@ -3,9 +3,10 @@ import { connectTo } from "./link";
 import { isTouch } from "./device";
 import { inviteCode } from "./invite";
 import { refreshIfOld } from "./update";
+import { report } from "./report";
 import type { View, C2S } from "../shared/protocol";
 
-export const SERVER: string = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? "http://localhost:3001" : location.origin);
+const SERVER: string = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? "http://localhost:3001" : location.origin);
 const socket = connectTo(SERVER);
 
 // ---- my seat ---------------------------------------------------------------
@@ -124,6 +125,8 @@ export function useView() {
   useEffect(() => { const f = () => setN((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
   return { view: lastView, connected, entry, seated: !!me };
 }
+export const crashed = (err: unknown) => report(SERVER, err, lastView?.players.map((p) => p.name) ?? []);
+
 // typed against the protocol: a mistyped event name or wrong payload shape is a
 // COMPILE error, not a silent no-op. (Covers the fire-and-forget events; the
 // three that get an answer go through createRoom/joinRoom/rejoin above.)

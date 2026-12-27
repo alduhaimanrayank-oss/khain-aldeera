@@ -5,6 +5,7 @@ import express from "express";
 import { Server, type Socket } from "socket.io";
 import { Room } from "./room.ts";
 import { unlock } from "./copy.ts";
+import { serveHealth, noteCrash } from "./health.ts";
 import { cleanName } from "../shared/names.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -19,8 +20,9 @@ const io = new Server(httpServer, {
 
 // A misbehaving/malicious client must NEVER take the process (and everyone's
 // games) down. Log and keep serving instead of dying on an unexpected throw.
-process.on("uncaughtException", (e) => console.error("[uncaughtException]", e));
-process.on("unhandledRejection", (e) => console.error("[unhandledRejection]", e));
+const broke = (where: string, e: unknown) => { console.error(`[${where}]`, e); noteCrash({ build: "server", phone: where, text: String(e) }); };
+process.on("uncaughtException", (e) => broke("uncaughtException", e));
+process.on("unhandledRejection", (e) => broke("unhandledRejection", e));
 
 const rooms = new Map<string, Room>();
 const codes = () => new Set(rooms.keys());
@@ -155,8 +157,9 @@ io.on("connection", (socket) => {
     socket.on(event, (...args: unknown[]) => {
       if (tooFast(socket)) return;
       try { handler(...args); } catch (e) {
-        // room + player context — without it a production error is un-debuggable
-        console.error(`[${event}] room=${socket.data.code ?? "-"} player=${socket.data.playerId ?? "-"}`, e);
+        // which room and phase — without it a production error is un-debuggable
+        console.error(`room=${socket.data.code ?? "-"} phase=${roomOf(socket)?.phase ?? "-"}`);
+        broke(event, e);
       }
     });
   const cbOf = (args: unknown[]) => (typeof args[args.length - 1] === "function" ? (args[args.length - 1] as (r: unknown) => void) : undefined);
@@ -266,12 +269,12 @@ io.on("connection", (socket) => {
       dropClaim(socket);
       const room = roomOf(socket);
       if (room) { room.disconnect(socket.id); broadcast(room); }
-    } catch (e) { console.error("[disconnect]", e); }
+    } catch (e) { broke("disconnect", e); }
   });
 });
 
 // ---- ordinary web requests ----------------------------------------------------
-app.get("/healthz", (_req, res) => { res.send("ok"); });
+serveHealth(app, rooms);
 const PAGE_URL = process.env.PAGE_URL;
 if (PAGE_URL) {
   // online, the page has its own address (render.yaml): send whoever opened the server's there

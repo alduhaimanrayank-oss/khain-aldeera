@@ -131,8 +131,6 @@ body::before {
 .panel-card { max-width: 480px; width: 100%; max-height: 82vh; overflow-y: auto; text-align: right; }
 .role-row { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 .role-glyph { color: var(--sand); flex: 0 0 auto; margin-top: 2px; }
-.role-sub { color: var(--muted); font-size: 13px; margin-top: 6px; padding-inline-start: 10px; border-inline-start: 2px solid var(--border); line-height: 1.8; }
-.role-sub b { color: var(--text); }
 .rules-list { margin: 0; padding-inline-start: 20px; line-height: 2.1; }
 
 /* صدفة حِرجة "same screen" — a light note above, not a heavy banner */

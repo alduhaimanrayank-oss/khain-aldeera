@@ -6,6 +6,7 @@ import { sfx, isMuted, setMuted } from "./sound";
 import { Overlay, Mates, OpGlyph, FolderIcon, RestartIcon, TeamIcon, GearIcon, RulesIcon, TEAM, coin, useOutsideClose } from "./ui";
 import { Onboarding, setOnboarded } from "./Onboarding";
 import { APP_VERSION } from "./version";
+import { PUBLIC_ABOUT, PUBLIC_LABEL } from "../../src/game/labels";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
 
@@ -76,7 +77,7 @@ export function AboutPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className="op-title" style={{ fontSize: 20 }}>الخصوصية</div>
       <div className="reason" style={{ lineHeight: 1.9 }}>
-        ما نجمع أي بيانات شخصية. اسمك يُحفظ مؤقتًا في ذاكرة الخادم طول الجولة بس، وينمسح لما تنتهي الغرفة. ما فيه حسابات ولا تتبّع.
+        ما نجمع أي بيانات شخصية، وما فيه حسابات ولا تتبّع. اسمك يبقى في ذاكرة الخادم لين تنتهي الغرفة، ومعه نسخة مقفلة في جوالات اللي بنفس الغرفة عشان ترجع الجولة لو الخادم أعاد التشغيل. ولو صار خطأ في الصفحة يوصلنا تقرير عنه بدون أسماء.
       </div>
       <div className="op-title" style={{ fontSize: 20 }}>تواصل / أبلغ عن مشكلة</div>
       <div className="reason">
@@ -112,15 +113,7 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
   );
 }
 
-// الأدوار: your own team (private) on top, then a reference of every card in the game
-const CARD_GUIDE: { kind: PublicCardKind; name: string; desc: string; subs?: { name: string; desc: string }[] }[] = [
-  { kind: "telegram", name: "برقية", desc: "توصلك معلومة عن وظيفة أحد اللاعبين." },
-  { kind: "sayda", name: "صِيدَة", desc: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق بدون ما تعرف أي فريق." },
-  { kind: "khasmain", name: "خصمين", desc: "تعرف إن لاعبين اثنين (غيرك) ضد بعض." },
-  { kind: "sudfa", name: "مواجهة", desc: "تختار لاعب وتشوفون سوا إذا أحدكم عميل." },
-  { kind: "eteraf", name: "نقطة تفتيش", desc: "تكشف فريقك للاعب واحد برسالة سرّية، والطاولة تعرف مين بلّغت." },
-];
-
+// العمليات: your own team (private) on top, then a reference of every card in the game
 export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
   return (
     <Overlay title="العمليات" onClose={onClose}>
@@ -136,15 +129,12 @@ export function RolesPanel({ v, onClose }: { v?: View; onClose: () => void }) {
           <div className="divider" />
         </div>
       )}
-      {CARD_GUIDE.map((g) => (
-        <div className="role-row" key={g.name}>
-          <span className="role-glyph"><OpGlyph kind={g.kind} size={24} /></span>
+      {(Object.keys(PUBLIC_ABOUT) as PublicCardKind[]).map((kind) => (
+        <div className="role-row" key={kind}>
+          <span className="role-glyph"><OpGlyph kind={kind} size={24} /></span>
           <div className="grow">
-            <b>{g.name}</b>
-            <div className="reason">{g.desc}</div>
-            {g.subs?.map((s) => (
-              <div className="role-sub" key={s.name}><b>{s.name}</b>: {s.desc}</div>
-            ))}
+            <b>{PUBLIC_LABEL[kind]}</b>
+            <div className="reason">{PUBLIC_ABOUT[kind].guide}</div>
           </div>
         </div>
       ))}

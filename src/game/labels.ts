@@ -41,6 +41,39 @@ export const PUBLIC_LABEL: Record<PublicCardKind, string> = {
   eteraf: "نقطة تفتيش",
 };
 
+/**
+ * What each operation does, in the three lengths the screens need. Never the secret content.
+ *  table: told to everyone while it is being played · guide: the «العمليات» list ·
+ *  cover: on the closed card, before its holder opens it (pass-around build)
+ */
+export const PUBLIC_ABOUT: Record<PublicCardKind, { table: string; guide: string; cover: string }> = {
+  telegram: {
+    table: "برقية: عند صاحبها معلومة عن فريق لاعب.",
+    guide: "توصلك معلومة عن وظيفة أحد اللاعبين.",
+    cover: "جتك برقية من الراس الكبير 📨",
+  },
+  sayda: {
+    table: "صِيدَة: صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
+    guide: "تعرف إن لاعبين اثنين (غيرك) بنفس الفريق بدون ما تعرف أي فريق.",
+    cover: "تصيد لاعبين وتكتشف إنهم بنفس الفريق.",
+  },
+  khasmain: {
+    table: "خصمين: صاحبها يعرف لاعبين على طرفين مختلفين.",
+    guide: "تعرف إن لاعبين اثنين (غيرك) ضد بعض.",
+    cover: "تكتشف لاعبين على طرفين مختلفين.",
+  },
+  sudfa: {
+    table: "مواجهة: يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
+    guide: "تختار لاعب وتشوفون سوا إذا أحدكم عميل.",
+    cover: "تختار لاعب وتشوفون إذا واحد منكم عميل.",
+  },
+  eteraf: {
+    table: "نقطة تفتيش: يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
+    guide: "تكشف فريقك للاعب واحد برسالة سرّية، والطاولة تعرف مين بلّغت.",
+    cover: "توقفك نقطة تفتيش وتكشف فريقك لواحد من اللاعبين.",
+  },
+};
+
 /** A small glyph the table sees next to each public operation. */
 export const PUBLIC_ICON: Record<PublicCardKind, string> = {
   telegram: "📨",

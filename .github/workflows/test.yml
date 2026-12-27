@@ -1,0 +1,56 @@
+# Every push is tested here. Render publishes a commit on master only when all of these pass.
+name: tests
+on: push
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: game rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  online:
+    name: server and page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: online } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: online/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  robot:
+    name: a full round (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit] # Chrome's engine and Safari's
+    defaults: { run: { working-directory: online/e2e } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: "online/**/package-lock.json" }
+      - run: npm ci --prefix ..
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm test
+        env: { BROWSER: "${{ matrix.browser }}", SHOTS: "1" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "screens-${{ matrix.browser }}", path: online/e2e/shots, retention-days: 7, if-no-files-found: ignore }

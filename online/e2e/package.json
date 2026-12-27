@@ -1,0 +1,11 @@
+{
+  "name": "khain-aldeera-robot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node robot.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

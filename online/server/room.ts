@@ -2,21 +2,12 @@ import { randomUUID } from "node:crypto";
 import { dealRound, agentCountFor, MIN_PLAYERS, MAX_PLAYERS, randomSeed } from "../../src/game/distribution";
 import { createRng } from "../../src/game/rng";
 import { computeResults } from "../../src/game/winComputation";
-import { CARD_LABEL, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../../src/game/labels";
+import { CARD_LABEL, PUBLIC_ABOUT, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../../src/game/labels";
 import { Player, publicKind, isConditionalWin } from "../../src/types";
-import type { PublicCardKind, Team } from "../../src/types";
+import type { Team } from "../../src/types";
 import type { View, RoomPhase, CardView } from "../shared/protocol";
 import { cleanName, nameKey } from "../shared/names";
 import { lock } from "./copy.ts";
-
-// What the table is told (on hover) about each public operation — never the secret content.
-const PUBLIC_DESC: Record<PublicCardKind, string> = {
-  telegram: "برقية: عند صاحبها معلومة عن فريق لاعب.",
-  sayda: "صِيدَة: صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
-  khasmain: "خصمين: صاحبها يعرف لاعبين على طرفين مختلفين.",
-  sudfa: "مواجهة: يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
-  eteraf: "نقطة تفتيش: يكشف فريقه الحقيقي لواحد، والطاولة تعرف مين بلّغ مين.",
-};
 
 function shuffle<T>(arr: T[]): T[] {
   const a = arr.slice();
@@ -507,7 +498,7 @@ export class Room {
         total: this.order.length,
         publicKind: kind,
         publicLabel: PUBLIC_LABEL[kind],
-        publicDesc: PUBLIC_DESC[kind],
+        publicDesc: PUBLIC_ABOUT[kind].table,
         targetName: target != null ? this.nameAt(target) : undefined, // public: who they chose
       };
       if (seat === cur) base.myCard = this.describeCard(cur); // only the active player sees content

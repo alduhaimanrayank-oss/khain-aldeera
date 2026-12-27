@@ -3,7 +3,7 @@
 <p align="center"><em>An Arabic‑first hidden‑role party game — pass‑and‑play on one phone, or real‑time multiplayer online.</em></p>
 
 <p align="center">
-  <b><a href="https://khain-aldeera.onrender.com">▶ Live demo</a></b>  ·  TypeScript · React · Node · Socket.IO · Vite
+  <b><a href="https://khain.onrender.com">▶ Live demo</a></b>  ·  TypeScript · React · Node · Socket.IO · Vite
 </p>
 
 <p align="center"><img src="public/menu-bg.jpg" width="300" alt="Khain AlDeera — Najdi alley key art"></p>
@@ -22,9 +22,10 @@ I designed and built it end‑to‑end: game design and balance, a framework‑a
 - **Rigorous automated testing** — 47 tests including a **3,000‑game fuzz** that asserts game‑state invariants, plus QA/playtest harnesses that simulate full rounds and flag illogical outcomes before players ever see them.
 - **Authoritative real‑time multiplayer** — a Node + Socket.IO server holds every secret role **server‑side** and sends each client only its *own* private information, so other players' roles aren't exposed in the client or network payloads: lobby → private role reveal → discussion → secret vote → results.
 - **Join by camera, built for phones** — the host's screen shows a QR code; point a phone at it (or use the in‑page scanner) and you're in the room. No app to install. Phones lock, switch apps and lose signal constantly, so rooms, seats and the host role survive a dropped connection.
+- **Rounds that outlive the server, without a database** — every phone in a room carries an encrypted copy of it that only the server can open. After a restart the phones hand it back and the round goes on from the same moment ([`copy.ts`](online/server/copy.ts)).
 - **Offline‑first** — a single self‑contained [`khain-aldeera.html`](khain-aldeera.html) (font, art and full game logic embedded) runs by just opening the file, no server required; plus a standard Vite static build.
 - **Product & UX** — complete **RTL Arabic** UI in Saudi dialect, custom medallion/coin art, an animated coin‑flip results reveal, hold‑to‑confirm controls, accessibility (focus rings, `prefers-reduced-motion`), and a mobile‑verified layout.
-- **Ship‑ready** — typecheck + test + build gates, one‑click [Render](render.yaml) deployment. (The live demo runs on a free tier that sleeps when idle, so the first visit can take up to a minute to load.)
+- **Tested before it ships** — on every push, [GitHub Actions](.github/workflows/test.yml) runs the suites and a robot that plays a full five‑phone round in Chrome's and Safari's engines, killing the server halfway. [Render](render.yaml) publishes only if everything passes. (The page opens at once; the free game server sleeps when idle, so the first room of the evening can take up to a minute.)
 
 ## Two builds, one shared engine
 
@@ -55,7 +56,7 @@ Or just open **`khain-aldeera.html`** in any browser — fully offline.
 cd online && npm install
 npm run dev:server     # :3001
 npm run dev:client     # :5174
-# production-style single server:
+# production-style single server (http://localhost:3001):
 npm run build && npm start
 ```
 
@@ -63,9 +64,10 @@ npm run build && npm start
 
 ```bash
 npm run typecheck && npm test && npm run build   # root
-cd online && npm test                            # tsc + fixtures + phone sleep/wake + agent counts + smoke + full-game sim
+cd online && npm test                            # every server suite, in parallel (~12 s)
+npm ci --prefix e2e && npm test --prefix e2e     # the robot round, in a real browser
 ```
-The engine suite includes property/invariant checks and a 3,000‑game fuzz; the online suite simulates complete rounds against the real server logic.
+The engine suite includes property/invariant checks and a 3,000‑game fuzz. The online suites run against the real server: seat ownership, phones sleeping and waking, server restarts, networks that block live connections, and complete rounds.
 
 > Rules, win logic, distribution math and full reference code: **[`khain-aldeera.md`](khain-aldeera.md)**.
 

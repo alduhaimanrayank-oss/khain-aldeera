@@ -1,8 +1,12 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { crashed } from "./net";
 import "@fontsource/rakkas/400.css"; // our own copy: no waiting on another company's server
 import "./styles.css";
+
+window.addEventListener("error", (e) => crashed(e.error ?? e.message));
+window.addEventListener("unhandledrejection", (e) => crashed(e.reason));
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary><App /></ErrorBoundary>,

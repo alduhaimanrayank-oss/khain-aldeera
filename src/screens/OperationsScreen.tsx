@@ -1,7 +1,7 @@
 import { ReactNode, useState } from "react";
-import { GameState, Player, PlayerId, isTelegram } from "../types";
+import { GameState, Player, PlayerId, publicKind } from "../types";
 import { Action } from "../game/gameReducer";
-import { CARD_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../game/labels";
+import { PUBLIC_ABOUT, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } from "../game/labels";
 import { PassGate } from "./PassGate";
 import { HoldButton } from "./HoldButton";
 import { activatable } from "./a11y";
@@ -13,14 +13,6 @@ interface Props {
 
 type Interaction = null | "sudfaResult" | "eterafPass" | "eterafReveal";
 
-/** Short "what this card does" line shown on the cover for revealed-type cards. */
-const REVEALED_BRIEF: Record<string, string> = {
-  sayda: "تصيد لاعبين وتكتشف إنهم بنفس الفريق.",
-  khasmain: "تكتشف لاعبين على طرفين مختلفين.",
-  sudfa: "تختار لاعب وتشوفون إذا واحد منكم عميل.",
-  eteraf: "توقفك نقطة تفتيش وتكشف فريقك لواحد من اللاعبين.",
-};
-
 export function OperationsScreen({ state, dispatch }: Props) {
   const [opened, setOpened] = useState(false);
   const [interaction, setInteraction] = useState<Interaction>(null);
@@ -29,7 +21,7 @@ export function OperationsScreen({ state, dispatch }: Props) {
   const isLast = state.revealIndex === state.players.length - 1;
   const nameOf = (id: PlayerId) => state.players.find((p) => p.id === id)?.name ?? "";
   const others = state.players.filter((p) => p.id !== player.id);
-  const telegram = isTelegram(player.card.type);
+  const kind = publicKind(player.card.type);
 
   const advance = () => {
     setOpened(false);
@@ -59,10 +51,10 @@ export function OperationsScreen({ state, dispatch }: Props) {
           <div className="divider" />
           <div className="muted">عمليتك</div>
           <div className="big" style={{ color: "var(--accent)" }}>
-            {telegram ? "برقية" : CARD_LABEL[player.card.type]}
+            {PUBLIC_LABEL[kind]}
           </div>
           <div className="note">
-            {telegram ? "جتك برقية من الراس الكبير 📨" : REVEALED_BRIEF[player.card.type]}
+            {PUBLIC_ABOUT[kind].cover}
           </div>
         </div>
         <HoldButton onComplete={() => setOpened(true)}>افتح العملية</HoldButton>

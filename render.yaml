@@ -1,20 +1,87 @@
-# Render Blueprint for خائن الديرة (online). One always-on web service.
-# The whole repo is cloned; the app lives in online/ (which imports the shared
-# engine from ../../src). NODE_ENV=production disables the DEMO_DEAL backdoor and
-# is why the build must install devDeps explicitly (vite to build, tsx to run).
+# Render Blueprint for خائن الديرة. A push to master that passes the tests
+# (.github/workflows/test.yml) publishes itself.
+#
+#   khain          the page. Ready-made files, always awake, opens at once
+#   khain-server   the game server, in Frankfurt (nearest to Saudi Arabia). Free, so it sleeps
+#                  when nobody plays; opening the page wakes it
+#   khain-aldeera  the first address, page and server in one
+#
+# The addresses are written out because the page needs the server's while it is being built.
+# NODE_ENV=production switches off the DEMO_DEAL review hand, and is why --include=dev is needed.
 services:
+  - type: web
+    name: khain
+    runtime: static
+    branch: master
+    rootDir: online
+    buildCommand: npm ci --include=dev && npm run build:page
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    buildFilter: &ours
+      paths: [online/**, src/**]
+      ignoredPaths: [online/e2e/**]
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_SERVER
+        value: https://khain-server.onrender.com
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /version.json
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(self), microphone=(), geolocation=()
+
+  - type: web
+    name: khain-server
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: master
+    rootDir: online
+    buildCommand: npm ci --include=dev && npm run build:server
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    buildFilter: *ours
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: PAGE_URL
+        value: https://khain.onrender.com
+      - key: ROOM_KEY # locks the copies of a room that phones carry (server/copy.ts)
+        generateValue: true
+
   - type: web
     name: khain-aldeera
     runtime: node
     plan: free
     branch: master
     rootDir: online
-    buildCommand: npm install --include=dev && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
-    autoDeploy: true
+    autoDeployTrigger: checksPass
+    buildFilter: *ours
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: "24"
+      - key: ROOM_KEY
+        generateValue: true
