@@ -1,28 +1,33 @@
 import { useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import { connectTo } from "./link";
 import { isTouch } from "./device";
 import { inviteCode } from "./invite";
+import { refreshIfOld } from "./update";
 import type { View, C2S } from "../shared/protocol";
 
-const URL =
-  (import.meta as { env?: Record<string, string> }).env?.VITE_SERVER ||
-  ((import.meta as { env?: Record<string, boolean> }).env?.DEV ? "http://localhost:3001" : window.location.origin);
-
-// phones drop and wake all the time: retry briskly instead of backing off to 5s
-export const socket = io(URL, { transports: ["websocket"], reconnectionDelay: 400, reconnectionDelayMax: 2000 });
+export const SERVER: string = import.meta.env.VITE_SERVER || (import.meta.env.DEV ? "http://localhost:3001" : location.origin);
+const socket = connectTo(SERVER);
 
 // ---- my seat ---------------------------------------------------------------
 // The key to my seat (playerId). Remembered per TAB, so several people can share one
 // computer (a tab each). A phone is one player, so there it outlives the tab: re-opening
 // the invite from WhatsApp puts you back in your own seat instead of asking for a new name.
-interface Me { code: string; playerId: string; left?: boolean } // left: I pressed «خروج», so don't walk back in by yourself
+interface Me {
+  code: string; playerId: string;
+  copy?: string; // the whole room, locked: only the server can read it, and needs it if it restarts
+  at?: number; // when the room last changed
+  left?: boolean; // I pressed «خروج», so don't walk back in by yourself
+}
 const KEY = "khain";
+const STALE_MS = 3 * 60 * 60 * 1000; // that room is long over: open the first screen, don't wait for an answer
 const stores = (): Storage[] => { try { return isTouch() ? [sessionStorage, localStorage] : [sessionStorage]; } catch { return []; } };
 function stored(fits: (m: Me) => boolean): Me | null {
   for (const s of stores()) {
     try {
       const m = JSON.parse(s.getItem(KEY) || "null") as Me | null;
-      if (m?.code && m.playerId && fits(m)) return m;
+      if (!m?.code || !m.playerId) continue;
+      if (Date.now() - (m.at ?? 0) > STALE_MS) s.removeItem(KEY);
+      else if (fits(m)) return m;
     } catch { /* unreadable entry */ }
   }
   return null;
@@ -35,7 +40,7 @@ function recall(): Me | null {
   return stored((m) => !m.left && (!invite || invite === m.code));
 }
 function remember(code: string, playerId: string) {
-  me = { code, playerId }; store(me);
+  me = { code, playerId, at: Date.now() }; store(me);
   if (location.search) history.replaceState(null, "", location.pathname); // the invite is used up
 }
 function forget(keep: Me | null = null) { me = null; lastView = null; store(keep); }
@@ -63,11 +68,18 @@ function rejoin() {
 rejoin();
 // back from another app or a locked screen (this is also what makes the client
 // notice a connection that quietly died while it slept)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") rejoin(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { rejoin(); freshen(); } });
+// an old tab moves to the new page, but never in the middle of a round or a request
+function freshen() { if ((!lastView || lastView.phase === "lobby") && !want) void refreshIfOld(); }
 
-socket.on("view", (v: View) => { if (me) { lastView = v; fire(); } }); // ignore a room I've left
-socket.on("kicked", () => { notice = "طردك المضيف من الغرفة."; forget(); fire(); });
-socket.on("connect", () => { connected = true; knock(); fire(); });
+socket.on("view", (v: View, copy?: string) => {
+  if (!me) return; // a room I've left
+  if (copy) { me = { ...me, copy, at: Date.now() }; store(me); }
+  lastView = v; fire();
+});
+socket.on("kicked", (why: string) => { notice = why; forget(); fire(); });
+let before = false; // connected again = maybe to a newer server
+socket.on("connect", () => { connected = true; knock(); if (before) freshen(); before = true; fire(); });
 socket.on("disconnect", () => { connected = false; rejoin(); fire(); });
 
 // ---- getting into a room ------------------------------------------------------

@@ -4,14 +4,17 @@ import path from "node:path";
 import express from "express";
 import { Server, type Socket } from "socket.io";
 import { Room } from "./room.ts";
+import { unlock } from "./copy.ts";
 import { cleanName } from "../shared/names.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const app = express();
+const app = express().disable("x-powered-by");
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: { origin: process.env.CORS_ORIGIN || "*" },
   maxHttpBufferSize: 1e5, // 100 KB — a game payload is tiny; reject anything larger
+  // a phone whose battery died says nothing: notice within ~18s (the usual settings take 45)
+  pingInterval: 10_000, pingTimeout: 8_000,
 });
 
 // A misbehaving/malicious client must NEVER take the process (and everyone's
@@ -43,7 +46,7 @@ function makeSpace() {
   if (oldest) closeRoom(oldest);
 }
 function closeRoom(room: Room) {
-  rooms.delete(room.code);
+  if (rooms.get(room.code) === room) rooms.delete(room.code);
   for (const phone of room.claims.values()) answer(phone, { ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
 }
 
@@ -62,8 +65,13 @@ function tooFast(socket: { data: { rl?: { t: number; n: number } } }): boolean {
 function broadcast(room: Room) {
   room.lastActivity = Date.now();
   for (const phone of room.staleClaims()) answer(phone, { ok: false, error: "الاسم مأخوذ، اختر اسم ثاني" });
+  const copy = room.lockedCopy();
   for (const s of room.seats) {
-    if (s.socketId) io.to(s.socketId).emit("view", room.viewFor(s.id));
+    const phone = s.socketId && io.sockets.sockets.get(s.socketId);
+    if (!phone) continue;
+    // the copy travels only when this phone doesn't have the latest one
+    if (phone.data.copy === copy) phone.emit("view", room.viewFor(s.id));
+    else { phone.data.copy = copy; phone.emit("view", room.viewFor(s.id), copy); }
   }
   // everyone left on purpose → gone now; everyone merely dropped → the sweep decides
   if (room.seats.length === 0) closeRoom(room);
@@ -89,6 +97,44 @@ function takeSeat(room: Room, id: string, socket: Socket) {
   if (tab) tab.data.code = tab.data.playerId = undefined;
   socket.data.code = room.code;
   socket.data.playerId = id;
+  socket.data.copy = undefined; // just sat down: send it the room's copy
+}
+
+// ---- after a restart: a phone brings its room back (see copy.ts) ----
+const COPY_TTL_MS = 3 * 60 * 60 * 1000;
+// Until this passes, nobody takes over hosting or gets skipped. During an update the old server
+// keeps its phones for another minute, so the last ones arrive that much later.
+const SETTLE_MS = Number(process.env.SETTLE_MS) || 75 * 1000;
+/** Normally the first phone back restores the room. One that arrives with a later moment of the
+ *  same room replaces it, and everyone already seated stays seated. */
+function bringBack(code: string, id: string, copy: string) {
+  const s = unlock(copy);
+  if (!s || s.code !== code || Date.now() - s.at > COPY_TTL_MS || !s.seats.some((x) => x.id === id)) return;
+  const now = rooms.get(code);
+  if (now ? !now.isBehind(s) : (makeSpace(), rooms.size >= MAX_ROOMS)) return;
+  const room = Room.from(s, copy);
+  rooms.set(code, room);
+  for (const was of now?.seats ?? []) {
+    if (!was.socketId) continue;
+    if (room.seatOf(was.id) >= 0) room.sit(was.id, was.socketId);
+    else evict(was.socketId, NO_SEAT); // the seat changed hands before the restart
+  }
+  if (now) room.claims = now.claims;
+  setTimeout(() => { if (rooms.get(code) === room) { room.settled(); broadcast(room); } }, SETTLE_MS);
+  armTimer(room);
+  console.log(`[restore] room ${code}, change ${s.rev}`);
+}
+const NO_SEAT = "مقعدك ما عاد عندك: يا إن المضيف شالك، أو دخلت من جوال ثاني.";
+function evict(phone: string, why: string) {
+  const socket = io.sockets.sockets.get(phone);
+  if (!socket) return;
+  socket.emit("kicked", why);
+  socket.data.code = socket.data.playerId = undefined;
+}
+/** The council's countdown: at zero the vote opens by itself (a stale alarm finds nothing to do). */
+function armTimer(room: Room) {
+  if (room.discussionEndsAt == null) return;
+  setTimeout(() => { if (rooms.get(room.code) === room && room.discussionTimeUp()) broadcast(room); }, Math.max(0, room.discussionEndsAt - Date.now()) + 50);
 }
 
 // ---- another phone asking for a seated player's name (see Room.addPlayer) ----
@@ -157,11 +203,12 @@ io.on("connection", (socket) => {
   });
 
   on("room:reconnect", (...args) => {
-    const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown }; const cb = cbOf(args);
+    const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown; copy?: unknown }; const cb = cbOf(args);
     if (!isStr(p.code, 8) || !isStr(p.playerId, 64)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
-    const room = rooms.get(p.code.toUpperCase().trim());
+    if (isStr(p.copy, 20_000)) bringBack(p.code, p.playerId, p.copy);
+    const room = rooms.get(p.code);
     if (!room) return cb?.({ ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
-    if (room.seatOf(p.playerId) < 0) return cb?.({ ok: false, moved: true, error: "مقعدك ما عاد عندك: يا إن المضيف شالك، أو دخلت من جوال ثاني." });
+    if (room.seatOf(p.playerId) < 0) return cb?.({ ok: false, moved: true, error: NO_SEAT });
     takeSeat(room, p.playerId, socket);
     cb?.({ ok: true });
     broadcast(room);
@@ -202,22 +249,15 @@ io.on("connection", (socket) => {
     const r = roomOf(socket); if (!r) return;
     r.startDiscussionTimer(socket.data.playerId, p.seconds);
     broadcast(r);
-    if (r.discussionEndsAt != null) {
-      // authoritative auto-advance; a stale fire is a no-op (guarded by phase + deadline)
-      setTimeout(() => { r.discussionTimeUp(); broadcast(r); }, Math.max(0, r.discussionEndsAt - Date.now()) + 50);
-    }
+    armTimer(r);
   });
 
   on("host:kick", (...args) => {
     const p = (args[0] ?? {}) as { targetSeat?: unknown };
     if (!isSeat(p.targetSeat)) return;
     const r = roomOf(socket); if (!r) return;
-    const kickedSid = r.kick(socket.data.playerId, p.targetSeat);
-    if (kickedSid) {
-      io.to(kickedSid).emit("kicked");
-      const ks = io.sockets.sockets.get(kickedSid);
-      if (ks) ks.data.code = ks.data.playerId = undefined;
-    }
+    const phone = r.kick(socket.data.playerId, p.targetSeat);
+    if (phone) evict(phone, "طردك المضيف من الغرفة.");
     broadcast(r);
   });
 
@@ -230,11 +270,19 @@ io.on("connection", (socket) => {
   });
 });
 
-// serve the built client in production (single deploy)
-const dist = path.join(__dirname, "..", "dist");
-app.use(express.static(dist));
-app.get("/healthz", (_req, res) => res.send("ok"));
-app.get(/^\/(?!socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
+// ---- ordinary web requests ----------------------------------------------------
+app.get("/healthz", (_req, res) => { res.send("ok"); });
+const PAGE_URL = process.env.PAGE_URL;
+if (PAGE_URL) {
+  // online, the page has its own address (render.yaml): send whoever opened the server's there
+  app.get("/", (req, res) => res.redirect(PAGE_URL + req.url));
+} else {
+  // on your own computer, this one server does both. Files in assets/ are named after their content
+  // → a phone can keep them for good; a missing one is a plain 404, never the page in disguise
+  const dist = path.join(__dirname, "..", "dist");
+  app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
+  app.use(express.static(dist));
+}
 
 const PORT = Number(process.env.PORT) || 3001;
 // startup failures must be LOUD: without this, EADDRINUSE falls into the generic

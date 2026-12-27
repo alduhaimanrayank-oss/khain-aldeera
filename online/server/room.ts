@@ -7,6 +7,7 @@ import { Player, publicKind, isConditionalWin } from "../../src/types";
 import type { PublicCardKind, Team } from "../../src/types";
 import type { View, RoomPhase, CardView } from "../shared/protocol";
 import { cleanName, nameKey } from "../shared/names";
+import { lock } from "./copy.ts";
 
 // What the table is told (on hover) about each public operation — never the secret content.
 const PUBLIC_DESC: Record<PublicCardKind, string> = {
@@ -48,6 +49,9 @@ interface Seat {
   left: boolean; // pressed «خروج» mid-round: the cards stay dealt, but they're out of the next deal
 }
 
+/** Everything a round needs to go on after the server restarted (who is connected isn't part of it). */
+export type SavedRoom = ReturnType<Room["state"]> & { rev: number; hostId: string; at: number };
+
 // 5–10 players. العملاء ≈ الثلث (the engine's agentCountFor) unless the host picks 1–3
 const MAX_AGENTS = 3;
 
@@ -74,6 +78,7 @@ function makeCode(taken: Set<string>): string {
 }
 
 export class Room {
+  uid: string = randomUUID(); // tells this room from a later one that happens to get the same code
   code: string;
   hostId: string;
   ownerId: string; // who created the room — the host role returns to them (see settleHost)
@@ -93,6 +98,9 @@ export class Room {
   votes = new Map<number, number>(); // voter seat -> target seat (secret)
   jailedSeat: number | null = null;
   discussionEndsAt: number | null = null; // host discussion timer deadline (epoch ms)
+  settling = false; // just back from a copy: the phones are still on their way
+  private rev = 0; // counts the changes, so the newest copy wins
+  private saved = ""; private copy = "";
 
   constructor(taken: Set<string>, hostName: string) {
     this.code = makeCode(taken);
@@ -100,6 +108,36 @@ export class Room {
     this.hostId = this.ownerId = host.id;
     this.seats.push(host);
   }
+
+  // ---- surviving a server restart (see copy.ts) ----
+  state() {
+    return {
+      uid: this.uid, code: this.code, ownerId: this.ownerId, phase: this.phase, round: this.round, agentPick: this.agentPick,
+      seats: this.seats.map(({ id, name, left }) => ({ id, name, left })), players: this.game?.players ?? null,
+      picks: [...this.picks], opAcks: [...this.opAcks], assignReady: [...this.assignReady], votes: [...this.votes],
+      order: this.order, turn: this.turn, jailedSeat: this.jailedSeat, discussionEndsAt: this.discussionEndsAt,
+    };
+  }
+  /** The copy phones carry. A new one is made only when something in the round changed. */
+  lockedCopy(): string {
+    const state = this.state(), now = JSON.stringify(state);
+    if (now !== this.saved) { this.saved = now; this.copy = lock({ ...state, rev: ++this.rev, hostId: this.hostId, at: Date.now() }); }
+    return this.copy;
+  }
+  /** Is this copy a later moment of this very room? */
+  isBehind(s: SavedRoom) { return s.uid === this.uid && s.rev > this.rev; }
+  static from({ rev, at: _at, seats, players, picks, opAcks, assignReady, votes, ...rest }: SavedRoom, copy: string): Room {
+    const r = Object.assign(new Room(new Set(), ""), rest);
+    r.seats = seats.map((s) => ({ ...s, socketId: null, connected: false }));
+    r.game = players && { players };
+    r.picks = new Map(picks); r.opAcks = new Set(opAcks); r.assignReady = new Set(assignReady); r.votes = new Map(votes);
+    r.settling = true;
+    // same moment, same number: a phone holding a later one must still win
+    r.rev = rev; r.saved = JSON.stringify(r.state()); r.copy = copy;
+    return r;
+  }
+  /** Everyone had time to come back: whoever isn't here is treated as away again. */
+  settled() { this.settling = false; this.settleHost(); }
 
   seatOf(id: string) { return this.seats.findIndex((s) => s.id === id); }
   isHost(id: string) { return id === this.hostId; }
@@ -203,7 +241,7 @@ export class Room {
   private settleHost() {
     const here = (id: string) => this.seats.some((s) => s.id === id && s.connected);
     if (here(this.ownerId)) this.hostId = this.ownerId;
-    else if (!here(this.hostId)) this.hostId = this.seats.find((s) => s.connected)?.id ?? this.hostId;
+    else if (!here(this.hostId) && !this.settling) this.hostId = this.seats.find((s) => s.connected)?.id ?? this.hostId;
   }
 
   // before five have joined, the lobby previews a table of five
@@ -336,11 +374,11 @@ export class Room {
     this.discussionEndsAt = Date.now() + Math.min(Math.max(seconds, 15), 600) * 1000;
   }
   // called by the scheduled timeout: advance to voting if the deadline has passed
-  discussionTimeUp() {
-    if (this.phase === "discussion" && this.discussionEndsAt != null && Date.now() >= this.discussionEndsAt) {
-      this.discussionEndsAt = null;
-      if (this.setPhase("voting")) this.votes.clear();
-    }
+  discussionTimeUp(): boolean {
+    if (this.phase !== "discussion" || this.discussionEndsAt == null || Date.now() < this.discussionEndsAt) return false;
+    this.discussionEndsAt = null;
+    this.votes.clear();
+    return this.setPhase("voting");
   }
   castVote(by: string, targetSeat: number) {
     if (this.phase !== "voting") return;
@@ -404,7 +442,7 @@ export class Room {
    *  «تخطّي»). While someone present still has to act, a skip would cut them off. */
   private stuck(): boolean {
     const waiting = this.waitingFor();
-    return waiting.length > 0 && waiting.every((i) => !this.seats[i].connected);
+    return !this.settling && waiting.length > 0 && waiting.every((i) => !this.seats[i].connected);
   }
 
   // ---- build the private view for a given player ----

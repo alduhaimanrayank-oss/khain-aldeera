@@ -21,10 +21,14 @@ function ac(): AudioContext | null {
   if (muted) return null;
   try {
     ctx = ctx ?? new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return ctx;
   } catch { return null; }
 }
+// iPhones keep a page silent until a tap allows sound, and again after a call or a locked
+// screen. So every tap wakes it, and «دورك» can knock later without anyone touching the phone.
+for (const tap of ["touchend", "click"]) document.addEventListener(tap, () => ac(), { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => { if (ctx && document.visibilityState === "visible") ac(); });
 
 interface ToneOpts { f: number; to?: number; at?: number; dur?: number; type?: OscillatorType; vol?: number }
 function tone(a: AudioContext, { f, to, at = 0, dur = 0.15, type = "sine", vol = 0.18 }: ToneOpts) {
