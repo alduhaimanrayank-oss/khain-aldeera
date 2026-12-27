@@ -355,8 +355,9 @@ export class Room {
       return this.seats.some((s, i) => !this.assignReady.has(i) && !s.connected);
     }
     if (this.phase === "operations") {
+      // the player on turn, or the one they picked: مواجهة and نقطة تفتيش wait for both
       const cur = this.currentSeat();
-      return cur != null && !this.seats[cur].connected;
+      return [cur, this.picks.get(cur)].some((seat) => seat != null && !this.seats[seat].connected);
     }
     if (this.phase === "voting") {
       return this.votes.size < this.seats.length && this.seats.some((s) => !s.connected);

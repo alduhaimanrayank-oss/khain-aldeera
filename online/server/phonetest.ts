@@ -5,6 +5,7 @@ process.env.EMPTY_GRACE_MS = "1500";
 await import("./main.ts");
 await new Promise((r) => setTimeout(r, 400));
 import { io, Socket } from "socket.io-client";
+import { Room } from "./room.ts";
 import { codeFromScan } from "../src/invite";
 import type { View } from "../shared/protocol";
 
@@ -13,7 +14,7 @@ let fails = 0;
 const check = (label: string, cond: boolean, got?: string) => { console.log(`${cond ? "OK  " : "FAIL"} ${label}${got ? ` → ${got}` : ""}`); if (!cond) fails++; };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until(pred: () => boolean, what: string, ms = 5000) {
-  const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error("timeout: " + what); await wait(30); }
+  const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) { console.error("timeout: " + what); process.exit(1); } await wait(30); }
 }
 type Ack = { ok: boolean; error?: string; playerId?: string; code?: string };
 class Phone {
@@ -84,7 +85,16 @@ class Phone {
   [host, quitter, other].forEach((p) => p.s.close());
 }
 
-// ---- 4) what a scanned QR is allowed to mean ----
+// ---- 4) picking someone whose phone is asleep must not freeze the round ----
+for (const type of ["sudfa", "eteraf"] as const) {
+  const r = new Room(new Set(), "P1"); for (let i = 2; i <= 5; i++) r.addPlayer("P" + i);
+  r.start(r.hostId); r.phase = "operations"; r.order = [0, 1, 2, 3, 4]; r.game!.players[0].card = { type, chosenId: null };
+  r.opPick(r.seats[0].id, 1); const waiting = r.viewFor(r.hostId).canSkip;
+  r.seats[1].connected = false; const stuck = r.viewFor(r.hostId).canSkip; r.hostSkip(r.hostId);
+  check(`${type === "sudfa" ? "مواجهة" : "نقطة تفتيش"} مع واحد جواله مقفل: المضيف يقدر يتخطّى`, !waiting && stuck === true && r.turn === 1);
+}
+
+// ---- 5) what a scanned QR is allowed to mean ----
 {
   const cases: [string, string | null][] = [
     ["https://khain-aldeera.onrender.com/?code=K7PQ", "K7PQ"], ["http://192.168.1.5:3001/?code=k7pq", "K7PQ"], [" K7PQ ", "K7PQ"],

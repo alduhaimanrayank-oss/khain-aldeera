@@ -18,7 +18,7 @@ function mk(tag: string): Socket {
   return s;
 }
 async function until(pred: () => boolean, what: string, ms = 4000) {
-  const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error("timeout " + what); await wait(30); }
+  const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) { console.error("timeout " + what); process.exit(1); } await wait(30); }
 }
 
 // ---- KICK: 6 join, host kicks one in lobby → 5 seats, kicked event fires ----
