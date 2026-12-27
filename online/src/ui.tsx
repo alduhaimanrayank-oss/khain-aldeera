@@ -6,6 +6,8 @@ import { emit } from "./net";
 import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
+import agentsCoin from "./assets/logo-agents.webp";
+import loyalistsCoin from "./assets/logo-loyalists.webp";
 
 // host-only «تخطّي» — the server sets v.canSkip only when the phase is genuinely
 // stuck on a DISCONNECTED player, so this stays hidden in normal play.
@@ -23,9 +25,9 @@ export function ClaimBar({ seat, name }: { seat: number; name: string }) {
   const answer = (yes: boolean) => emit("host:answer", { seat, yes });
   return (
     <div className="claim-bar" role="alert">
-      <div><b>{name}</b> يبي يدخل من جوال ثاني. تأكد إنه هو، لأنه بيشوف فريقه.</div>
+      <div>جوال ثاني يبي يدخل باسم <b>{name}</b>. تأكد إنه صاحب الاسم، لأن فريقه بيطلع له.</div>
       <div className="row">
-        <button className="btn sm" onClick={() => answer(true)}>هو، دخّله</button>
+        <button className="btn sm" onClick={() => answer(true)}>صح، دخّله</button>
         <button className="btn ghost sm" onClick={() => answer(false)}>لا</button>
       </div>
     </div>
@@ -55,7 +57,7 @@ export function Mates({ names }: { names: string[] }) {
   if (!names.length) return <b>انت العميل الوحيد</b>;
   return <>{names.length === 1 ? "العميل اللي معك" : "العملاء اللي معك"}: <b>{names.join("، ")}</b></>;
 }
-export const coin = (team: string) => (team === "agents" ? "/logo-agents.png" : "/logo-loyalists.png");
+export const coin = (team: string) => (team === "agents" ? agentsCoin : loyalistsCoin);
 
 // Single source of truth for the results ceremony timing. The coin-spin duration
 // and the «كان من…» reveal beat are coupled: steps[2] MUST outlast coinSpinMs so

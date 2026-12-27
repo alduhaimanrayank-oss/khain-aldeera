@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { coin } from "./ui";
 
 const KEY = "khain-onboarded";
 export const hasOnboarded = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
@@ -23,8 +24,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <div className="card stack center onboard-card">
         {s.art === "coins" && (
           <div className="row" style={{ justifyContent: "center", gap: 18 }}>
-            <img className="team-coin" src="/logo-loyalists.png" width={72} height={72} alt="" />
-            <img className="team-coin" src="/logo-agents.png" width={72} height={72} alt="" />
+            <img className="team-coin" src={coin("loyalists")} width={72} height={72} alt="" />
+            <img className="team-coin" src={coin("agents")} width={72} height={72} alt="" />
           </div>
         )}
         <div className="op-title xl anim-pop" key={i}>{s.title}</div>

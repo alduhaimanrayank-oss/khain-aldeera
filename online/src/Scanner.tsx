@@ -5,6 +5,7 @@ import { Overlay } from "./ui";
 import { buzz } from "./sound";
 import { isTouch } from "./device";
 import { codeFromScan } from "./invite";
+import { refreshIfOld } from "./update";
 
 // browsers expose the camera only on https (or localhost) → otherwise no button
 export const canScan = () => isTouch() && !!navigator.mediaDevices?.getUserMedia;
@@ -29,7 +30,8 @@ export function Scanner({ onCode, onClose }: { onCode: (code: string) => void; o
 
     (async () => {
       const [{ default: readQR }] = await Promise.all([
-        import("jsqr"), // loaded only when someone actually scans
+        // loaded only when someone actually scans; gone from the site = this tab is from before an update
+        import("jsqr").catch((e) => { void refreshIfOld(); throw e; }),
         navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } })
           .then((s) => { stream = s; if (done) stop(); }),
       ]);

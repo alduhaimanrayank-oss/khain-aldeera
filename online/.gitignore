@@ -1,2 +1,5 @@
 node_modules
 dist
+dist-server
+e2e/page
+e2e/shots

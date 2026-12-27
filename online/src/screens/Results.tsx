@@ -21,8 +21,8 @@ function CoinFlip({ landTeam, finalTeam }: { landTeam: string; finalTeam: string
   return (
     <div className="coin3d big">
       <div className="coin3d-inner" style={{ transform: `rotateY(${rot}deg)`, transition: trans }}>
-        <img className="coin-face front" src="/logo-loyalists.png" alt="" />
-        <img className="coin-face back" src="/logo-agents.png" alt="" />
+        <img className="coin-face front" src={coin("loyalists")} alt="" />
+        <img className="coin-face back" src={coin("agents")} alt="" />
       </div>
     </div>
   );

@@ -5,8 +5,10 @@
   "scripts": {
     "dev:server": "tsx watch server/main.ts",
     "dev:client": "vite",
-    "build": "vite build",
-    "start": "tsx server/main.ts",
+    "build": "npm run build:page && npm run build:server",
+    "build:page": "vite build",
+    "build:server": "esbuild server/main.ts server/moved.ts --bundle --platform=node --target=node24 --format=esm --packages=external --outdir=dist-server --log-level=warning",
+    "start": "node dist-server/main.js",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && tsx server/fixtest.ts && tsx server/feattest.ts && tsx server/phonetest.ts && tsx server/agenttest.ts && tsx server/smoke.ts && tsx server/sim.ts",
     "smoke": "tsx server/smoke.ts",

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
+import "@fontsource/rakkas/400.css"; // our own copy: no waiting on another company's server
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(

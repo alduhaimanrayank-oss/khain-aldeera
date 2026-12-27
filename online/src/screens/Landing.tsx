@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createRoom, joinRoom, cancelEntry, takeNotice, useView } from "../net";
 import { LandingMenu } from "../Header";
 import { Onboarding, hasOnboarded, setOnboarded } from "../Onboarding";
@@ -7,9 +7,25 @@ import { inviteCode } from "../invite";
 import { ScanIcon, Dots } from "../ui";
 import { cleanName, NAME_MAX } from "../../shared/names";
 
+// the page opens at once, but a game server nobody used for a while needs a moment to wake up
+function WakeNote() {
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 2500); return () => clearTimeout(t); }, []);
+  if (!late) return null;
+  return (
+    <div className="muted center anim-rise" role="status">
+      {navigator.onLine ? <>نصحّي اللعبة، تاخذ دقيقة بالكثير. اكتب اسمك على ما تجهز<Dots /></> : "ما فيه إنترنت، شيّك على اتصالك"}
+    </div>
+  );
+}
+
+const DRAFT = "khain-name"; // what's in the name box, so a page refresh doesn't empty it
+const draft = () => { try { return sessionStorage.getItem(DRAFT) ?? ""; } catch { return ""; } };
+
 export function Landing() {
-  const { entry } = useView();
-  const [name, setName] = useState("");
+  const { entry, connected } = useView();
+  const [name, setNameState] = useState(draft);
+  const setName = (n: string) => { setNameState(n); try { sessionStorage.setItem(DRAFT, n); } catch { /* storage blocked */ } };
   const [code, setCode] = useState(() => inviteCode() ?? "");
   // invite mode: opened via a scanned QR / invite link → show ONLY name + join,
   // so a scanning phone types a name and is in. A link opts back to hosting.
@@ -71,6 +87,7 @@ export function Landing() {
             {error}
           </>
         )}
+        {!connected && <WakeNote />}
       </div>
     </div>
   );
