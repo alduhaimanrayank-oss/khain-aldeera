@@ -39,6 +39,7 @@ check("وطلبات البوتات الغريبة ما تطيّحه", (await at(
 const tab = io(OLD, { transports: ["websocket"] });
 const told = await Promise.all([["host:create", { name: "x" }], ["room:join", { code: "K7PQ", name: "x" }], ["room:reconnect", { code: "K7PQ", playerId: "x" }]].map(([ev, p]) => new Promise<{ ok?: boolean; error?: string }>((res) => tab.emit(ev as string, p, res))));
 check("وصفحة قديمة مفتوحة ينقال لها تتحدث", told.every((r) => !r.ok && r.error!.includes("عنوان جديد")));
+check("واللي تعرف تتحدث بنفسها تتحدث", ((await (await fetch(`${OLD}/version.json`)).json()) as { build: string }).build === "moved");
 tab.close(); old.kill();
 console.log(fails ? `\n❌ ${fails} failure(s)` : "\n✅ health and the old address");
 process.exit(fails ? 1 : 0);

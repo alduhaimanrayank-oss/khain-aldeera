@@ -4,7 +4,7 @@
 #   khain          the page. Ready-made files, always awake, opens at once
 #   khain-server   the game server, in Frankfurt (nearest to Saudi Arabia). Free, so it sleeps
 #                  when nobody plays; opening the page wakes it
-#   khain-aldeera  the first address, page and server in one
+#   khain-aldeera  the first address: sends old links to the page, room code included
 #
 # The addresses are written out because the page needs the server's while it is being built.
 # NODE_ENV=production switches off the DEMO_DEAL review hand, and is why --include=dev is needed.
@@ -75,17 +75,18 @@ services:
     plan: free
     branch: master
     rootDir: online
-    buildCommand: npm ci --include=dev && npm run build
-    startCommand: npm start
+    buildCommand: npm ci --include=dev && npm run build:server
+    startCommand: node dist-server/moved.js
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
     buildFilter:
-      paths: [online/**, src/**]
-      ignoredPaths: [online/e2e/**]
+      paths: [online/server/moved.ts, online/package-lock.json]
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: "24"
-      - key: ROOM_KEY
-        generateValue: true
+      - key: PAGE_URL
+        value: https://khain.onrender.com
+      - key: GAME_URL
+        value: https://khain-server.onrender.com

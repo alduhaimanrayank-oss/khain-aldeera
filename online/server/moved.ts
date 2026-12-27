@@ -9,6 +9,8 @@ const MONTH = 30 * 24 * 60 * 60; // browsers remember the way, so the second vis
 
 const http = createServer((req, res) => {
   if (req.url === "/healthz") { res.end("ok"); return; }
+  // a page opened here before the move asks which version is out: any other than its own makes it reload, and end up there
+  if (req.url === "/version.json") { res.setHeader("cache-control", "no-store").end('{"build":"moved"}'); return; }
   const { url = "" } = req, at = url.indexOf("?"); // cut, not parsed: the junk that bots ask for isn't always an address
   res.writeHead(301, { location: `${PAGE}/${at < 0 ? "" : url.slice(at)}`, "cache-control": `public, max-age=${MONTH}` }).end();
 });
