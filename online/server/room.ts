@@ -72,9 +72,11 @@ function makeCode(taken: Set<string>): string {
 export class Room {
   code: string;
   hostId: string;
+  ownerId: string; // who created the room — the host role returns to them (see settleHost)
   seats: Seat[] = [];
   phase: RoomPhase = "lobby";
   lastActivity = Date.now(); // touched on every event — lets the server sweep dead rooms
+  emptySince: number | null = null; // epoch ms since nobody has been connected (null = someone is here)
   game: { players: Player[] } | null = null;
   picks = new Map<number, number>(); // operations: holder seat -> chosen seat (مواجهة/تفتيش)
   opAcks = new Set<number>(); // operations: who confirmed the active interactive op (مواجهة needs both sides)
@@ -88,7 +90,7 @@ export class Room {
   constructor(taken: Set<string>, hostName: string) {
     this.code = makeCode(taken);
     const host: Seat = { id: randomUUID(), name: hostName.trim().slice(0, 16) || "اللاعب", socketId: null, connected: true };
-    this.hostId = host.id;
+    this.hostId = this.ownerId = host.id;
     this.seats.push(host);
   }
 
@@ -125,13 +127,14 @@ export class Room {
     // rejoin: a crashed/closed tab reclaims its seat by joining with the SAME name
     // (sessionStorage identity dies with the tab, so this is the recovery path)
     const lost = this.seats.find((s) => !s.connected && s.name === norm);
-    if (lost) { lost.connected = true; return { ok: true, id: lost.id }; }
+    if (lost) { lost.connected = true; this.settleHost(); return { ok: true, id: lost.id }; }
     if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت، إذا طاح اتصالك ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
     if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة، الحد الأقصى ١٠ لاعبين" };
     // names must be unique: they're the rejoin key (and ambiguity kills deduction talk)
     if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ، اختر اسم ثاني" };
     const id = randomUUID();
     this.seats.push({ id, name: norm, socketId: null, connected: true });
+    this.settleHost();
     return { ok: true, id };
   }
 
@@ -139,6 +142,7 @@ export class Room {
     const s = this.seats.find((x) => x.id === id);
     if (!s) return false;
     s.socketId = socketId; s.connected = true;
+    this.settleHost();
     return true;
   }
   disconnect(socketId: string) {
@@ -146,10 +150,25 @@ export class Room {
     if (!s) return;
     s.connected = false; s.socketId = null;
     // keep the seat so a refresh/blip can reconnect by playerId; just hand off host if needed
-    if (s.id === this.hostId) {
-      const next = this.seats.find((x) => x.connected);
-      if (next) this.hostId = next.id;
-    }
+    this.settleHost();
+  }
+  /** «خروج» — a deliberate exit, unlike a dropped connection. In the lobby the seat
+   *  is freed; mid-game it stays (removing it would desync the deal) and reads as gone. */
+  leave(id: string) {
+    const i = this.seatOf(id);
+    if (i < 0) return;
+    if (this.phase === "lobby") this.seats.splice(i, 1);
+    else { this.seats[i].connected = false; this.seats[i].socketId = null; }
+    if (id === this.ownerId) this.ownerId = this.seats.find((s) => s.connected)?.id ?? this.ownerId;
+    this.settleHost();
+  }
+  /** Keep the host role on someone who is actually here, and give it back to the
+   *  creator the moment they return: on a phone "disconnected" usually just means
+   *  a locked screen or a quick trip to WhatsApp to send the code. */
+  private settleHost() {
+    const here = (id: string) => this.seats.some((s) => s.id === id && s.connected);
+    if (here(this.ownerId)) this.hostId = this.ownerId;
+    else if (!here(this.hostId)) this.hostId = this.seats.find((s) => s.connected)?.id ?? this.hostId;
   }
 
   canStart() { return this.seats.length >= MIN_PLAYERS && this.seats.length <= MAX_PLAYERS; }

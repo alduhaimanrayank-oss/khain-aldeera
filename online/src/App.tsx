@@ -1,5 +1,6 @@
 import { useView } from "./net";
 import { Center, Dots } from "./ui";
+import { useWakeLock } from "./device";
 import { Landing } from "./screens/Landing";
 import { Lobby } from "./screens/Lobby";
 import { Assignments } from "./screens/Assignments";
@@ -12,6 +13,7 @@ import type { View } from "../shared/protocol";
 
 export function App() {
   const { view, connected } = useView();
+  useWakeLock(!!view);
   if (!connected && !view) return <Center><div className="muted">…جاري الاتصال بالخادم</div></Center>;
   if (!view) return <Landing />;
   return (

@@ -3,43 +3,43 @@ import QR from "qrcode";
 import { emit, leave } from "../net";
 import { sfx } from "../sound";
 import { Header } from "../Header";
-import { Dots, useIsMobile } from "../ui";
+import { Dots } from "../ui";
+import { isTouch } from "../device";
+import { joinLink } from "../invite";
 import type { View } from "../../shared/protocol";
 
-// join link that pre-fills the code — scanning/opening it drops friends straight
-// onto the name field (see Landing's ?code= handling)
-function joinLink(code: string) { return `${location.origin}/?code=${code}`; }
-
-// Device-split share UI: on PHONES a scannable QR (a friend beside you points
-// their camera); on PC a copy-link button (a QR of your own screen is useless to
-// you — you send the link over chat instead).
+// Two ways in: whoever is beside you points a phone camera at the QR (it opens the
+// link, which lands on the name field); whoever isn't gets the link — through the
+// phone's own share sheet, or copied on a computer.
 function ShareBlock({ code }: { code: string }) {
   const link = joinLink(code);
-  const mobile = useIsMobile();
+  const sheet = isTouch() && !!navigator.share;
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    if (!mobile) { setQr(""); return; } // no QR on PC
-    QR.toDataURL(link, { margin: 1, width: 240, color: { dark: "#2a1d12", light: "#f3e9d8" } })
+    // "L" keeps the squares big (easier from across a table); a clean screen needs no more
+    QR.toDataURL(link, { margin: 3, width: 560, errorCorrectionLevel: "L", color: { dark: "#2a1d12", light: "#f3e9d8" } })
       .then(setQr).catch(() => setQr(""));
-  }, [link, mobile]);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* clipboard blocked */ }
+  }, [link]);
+  const send = async () => {
+    try {
+      if (sheet) { await navigator.share({ text: `تعال العب خائن الديرة معنا، كود الغرفة: ${code}`, url: link }); return; }
+      await navigator.clipboard.writeText(link);
+      setCopied(true); setTimeout(() => setCopied(false), 1600);
+    } catch { /* share sheet dismissed / clipboard blocked */ }
   };
   return (
-    <div className="center stack" style={{ gap: 10 }}>
-      <div className="muted">كود الغرفة، وزّعه على صحبك</div>
-      <div className="code-big anim-pop">{code}</div>
-      {mobile ? (
-        <>
-          {qr && <img className="qr anim-pop" src={qr} width={168} height={168} alt="رمز الدخول" />}
-          <div className="muted" style={{ fontSize: 12 }}>خلّي صاحبك يمسح الرمز يدخل على طول</div>
-        </>
-      ) : (
-        <>
-          <button className="btn anim-pop" onClick={copy}>{copied ? "تم نسخ الرابط ✓" : "انسخ رابط الدعوة"}</button>
-          <div className="muted" style={{ fontSize: 12 }}>ابعت الرابط لصحبك يدخل على طول</div>
-        </>
+    <div className="share">
+      <div className="share-code">
+        <div className="muted">كود الغرفة، وزّعه على صحبك</div>
+        <div className="code-big anim-pop">{code}</div>
+      </div>
+      <div className="share-qr">
+        {qr && <img className="qr anim-pop" src={qr} alt="رمز الدخول للغرفة" />}
+        <div className="muted">خلّي صاحبك يمسحه بكاميرا جواله يدخل على طول</div>
+      </div>
+      {(sheet || navigator.clipboard) && (
+        <button className={`btn share-send anim-pop ${sheet ? "outline" : ""}`} onClick={send}>{copied ? "تم نسخ الرابط ✓" : sheet ? "أرسل رابط الدعوة" : "انسخ رابط الدعوة"}</button>
       )}
     </div>
   );
@@ -76,7 +76,7 @@ export function Lobby({ v }: { v: View }) {
             : <>اللعبة من <b>٥</b> إلى <b>١٠</b> لاعبين، العملاء تقريبًا الثلث</>}
         </div>
         {host ? (
-          <button className="btn anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل · ${v.players.length}/5`}</button>
+          <button className="btn cta anim-rise d3" disabled={!v.canStart} onClick={() => emit("host:start")}>{v.canStart ? `ابدأ اللعبة بـ ${v.players.length} لاعبين` : `محتاجين ٥ على الأقل · ${v.players.length}/5`}</button>
         ) : (
           <div className="center muted anim-rise d3">{v.canStart ? <>في انتظار المضيف يبدأ<Dots /></> : `بانتظار اكتمال ٥ لاعبين على الأقل · ${v.players.length}/5`}</div>
         )}

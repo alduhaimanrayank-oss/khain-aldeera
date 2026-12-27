@@ -21,9 +21,10 @@ I designed and built it end‑to‑end: game design and balance, a framework‑a
 - **A pure, testable game engine in TypeScript** — all rules (role distribution, information cards, win resolution) live in [`src/game/`](src/game) with **no UI or framework dependencies** and a deterministic seeded RNG, so the *same* engine drives both the offline app and the online server.
 - **Rigorous automated testing** — 47 tests including a **3,000‑game fuzz** that asserts game‑state invariants, plus QA/playtest harnesses that simulate full rounds and flag illogical outcomes before players ever see them.
 - **Authoritative real‑time multiplayer** — a Node + Socket.IO server holds every secret role **server‑side** and sends each client only its *own* private information, so other players' roles aren't exposed in the client or network payloads: lobby → private role reveal → discussion → secret vote → results.
+- **Join by camera, built for phones** — the host's screen shows a QR code; point a phone at it (or use the in‑page scanner) and you're in the room. No app to install. Phones lock, switch apps and lose signal constantly, so rooms, seats and the host role survive a dropped connection.
 - **Offline‑first** — a single self‑contained [`khain-aldeera.html`](khain-aldeera.html) (font, art and full game logic embedded) runs by just opening the file, no server required; plus a standard Vite static build.
 - **Product & UX** — complete **RTL Arabic** UI in Saudi dialect, custom medallion/coin art, an animated coin‑flip results reveal, hold‑to‑confirm controls, accessibility (focus rings, `prefers-reduced-motion`), and a mobile‑verified layout.
-- **Ship‑ready** — typecheck + test + build gates, one‑click [Render](render.yaml) deployment, live and always‑on.
+- **Ship‑ready** — typecheck + test + build gates, one‑click [Render](render.yaml) deployment. (The live demo runs on a free tier that sleeps when idle, so the first visit can take up to a minute to load.)
 
 ## Two builds, one shared engine
 
@@ -62,7 +63,7 @@ npm run build && npm start
 
 ```bash
 npm run typecheck && npm test && npm run build   # root
-cd online && npm test                            # tsc + fixtures + smoke + full-game sim
+cd online && npm test                            # tsc + fixtures + phone sleep/wake + smoke + full-game sim
 ```
 The engine suite includes property/invariant checks and a 3,000‑game fuzz; the online suite simulates complete rounds against the real server logic.
 

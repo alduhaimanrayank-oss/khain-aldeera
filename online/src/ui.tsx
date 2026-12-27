@@ -1,25 +1,11 @@
 // Shared UI primitives, constants, icons, and the reveal-ceremony timing —
 // everything used across more than one screen lives here.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { emit } from "./net";
 import type { ReactNode } from "react";
 import type { View } from "../shared/protocol";
 import type { PublicCardKind } from "../../src/types";
-
-// true on phone-sized screens. Same signal the CSS uses, so visuals and
-// behaviour (e.g. lobby QR vs copy-link) stay in sync.
-const MOBILE_Q = "(max-width: 640px)";
-export function useIsMobile() {
-  const [m, setM] = useState(() => window.matchMedia(MOBILE_Q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(MOBILE_Q);
-    const h = () => setM(mq.matches);
-    mq.addEventListener("change", h);
-    return () => mq.removeEventListener("change", h);
-  }, []);
-  return m;
-}
 
 // host-only «تخطّي» — the server sets v.canSkip only when the phase is genuinely
 // stuck on a DISCONNECTED player, so this stays hidden in normal play.
@@ -101,6 +87,9 @@ export function BoldNames({ text, v }: { text: string; v: View }) {
 
 export function FolderIcon() {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
+}
+export function ScanIcon() {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8V5.6A1.6 1.6 0 0 1 5.6 4H8M16 4h2.4A1.6 1.6 0 0 1 20 5.6V8M20 16v2.4a1.6 1.6 0 0 1-1.6 1.6H16M8 20H5.6A1.6 1.6 0 0 1 4 18.4V16" /><path d="M8.4 8.4h2.6v2.6H8.4zM13 8.4h2.6v2.6H13zM8.4 13h2.6v2.6H8.4z" /><path d="M13.2 13.2h.01M15.4 13.2h.01M13.2 15.4h.01M15.4 15.4h.01" strokeWidth="2.2" /></svg>;
 }
 export function RestartIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>;

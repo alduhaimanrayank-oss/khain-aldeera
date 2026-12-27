@@ -77,9 +77,10 @@ export interface View {
 
 // client → server
 export interface C2S {
-  "host:create": (p: { name: string }, cb: (r: { code: string; playerId: string }) => void) => void;
+  "host:create": (p: { name: string }, cb: (r: { code?: string; playerId?: string; error?: string }) => void) => void;
   "room:join": (p: { code: string; name: string }, cb: (r: { ok: boolean; playerId?: string; error?: string }) => void) => void;
   "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
+  "room:leave": () => void; // «خروج» — give up my seat (lobby) / mark me gone (mid-game)
   "host:start": () => void;
   "assign:ready": () => void; // continued past my assignment (simultaneous)
   "host:startOperations": () => void; // host advances from the ops-intro screen

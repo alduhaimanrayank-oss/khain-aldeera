@@ -5,6 +5,10 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+/* phones: no text inflation when turned sideways, no pull-to-refresh mid-game */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overscroll-behavior-y: none; }
+button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 body {
   color: var(--text);
   font-family: "Segoe UI", Tahoma, system-ui, sans-serif;
@@ -59,7 +63,10 @@ body::before {
 .input { width: 100%; background: rgba(26,17,9,.45); border: 1px solid var(--border); border-radius: 12px;
   padding: 14px; color: var(--text); font-size: 16px; font-family: inherit; }
 .input.mono { font-family: var(--display); letter-spacing: 6px; text-align: center; font-size: 22px; }
-.divider { text-align: center; color: var(--muted); font-size: 13px; }
+.divider { height: 1px; background: var(--border); margin: 4px 0; }
+/* with a word in it («أو»): a line on each side */
+.divider:not(:empty) { height: auto; background: none; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.divider:not(:empty)::before, .divider:not(:empty)::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 /* room code rendered inline inside invite copy */
 .mono-code { font-family: var(--display); color: var(--sand); font-size: 17px; letter-spacing: 3px; }
 
@@ -69,6 +76,8 @@ body::before {
 .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #00000033; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); box-shadow: none; }
+.btn.outline { background: rgba(217,184,138,.07); color: var(--sand); border: 1px solid var(--sand); box-shadow: none;
+  display: flex; align-items: center; justify-content: center; gap: 10px; }
 .btn.danger { background: linear-gradient(180deg, #a14a3b, var(--maroon)); color: #fff; }
 .btn.link { background: none; box-shadow: none; color: var(--muted); font-weight: 400; font-size: 13px; }
 
@@ -101,11 +110,10 @@ body::before {
 .advice { color: var(--sand); font-size: 14px; }
 .result-line { background: rgba(92,110,58,.18); border: 1px solid rgba(92,110,58,.5); border-radius: 12px; padding: 12px; font-weight: 700; }
 .result-line.alt { background: rgba(138,59,46,.16); border-color: rgba(138,59,46,.45); }
-.divider:empty, .divider { height: 1px; background: var(--border); margin: 4px 0; }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .choice { background: linear-gradient(180deg, rgba(255,240,214,.04), rgba(0,0,0,.06)), var(--surface-2);
-  border: 1px solid var(--border); border-radius: 12px; padding: 16px 10px; font-weight: 700; font-size: 16px; color: var(--text); cursor: pointer; }
+  border: 1px solid var(--border); border-radius: 12px; padding: 16px 10px; font-weight: 700; font-size: 16px; font-family: inherit; color: var(--text); cursor: pointer; }
 .choice:active { transform: scale(.97); }
 .choice.sel { border-color: var(--sand); outline: 2px solid var(--sand); }
 .huge { font-family: var(--display); font-size: 40px; }
@@ -155,10 +163,11 @@ body::before {
 /* staggered reveals */
 .reveal-pop { animation: popIn .5s cubic-bezier(.2,1.4,.3,1) both; }
 /* keyframes MUST end at transform:none — a retained transform (fill-mode both)
-   turns the element into a containing block that traps fixed overlays/backdrops */
-@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+   turns the element into a containing block that traps fixed overlays/backdrops.
+   No opacity at the end either: a retained 1 made disabled buttons look tappable */
+@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { transform: none; } }
 .reveal-row { animation: rowIn .45s ease both; }
-@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { transform: none; } }
 
 /* ---- motion language (scattered across every screen) -------------------- */
 .anim-pop { animation: popIn .5s cubic-bezier(.2,1.4,.3,1) both; }
@@ -183,9 +192,26 @@ body::before {
   background: linear-gradient(180deg, #8a3b2e, #6d2e24); color: #f3e9d8; font-weight: 700; font-size: 14px;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px; box-shadow: 0 4px 14px #0007; animation: rowIn .25s ease both; }
 
-/* lobby join QR */
-.qr { border-radius: 12px; border: 3px solid var(--sand); background: #f3e9d8; padding: 6px;
-  box-shadow: 0 6px 18px #0007; align-self: center; }
+/* lobby: code + QR + send-the-link. One column on a phone, side by side when there's room */
+.share { display: grid; gap: 12px 24px; justify-items: center; align-items: center; text-align: center;
+  grid-template-areas: "code" "qr" "send"; }
+.share-code { grid-area: code; }
+.share-qr { grid-area: qr; display: grid; justify-items: center; gap: 8px; }
+.share-qr .muted { font-size: 13px; max-width: 260px; text-wrap: balance; }
+.share-send { grid-area: send; width: 100%; }
+.qr { width: min(62vw, 224px); height: auto; aspect-ratio: 1; image-rendering: pixelated; border-radius: 12px;
+  border: 3px solid var(--sand); background: #f3e9d8; box-shadow: 0 6px 18px #0007; }
+@media (min-width: 641px) {
+  .share { grid-template-columns: 1fr auto; grid-template-areas: "code qr" "send qr"; }
+  .share-code { align-self: end; } .share-send { align-self: start; }
+}
+
+/* camera scanner (امسح رمز المضيف) */
+.scan-frame { position: relative; width: 100%; max-width: 340px; aspect-ratio: 1; align-self: center; overflow: hidden;
+  border-radius: 16px; border: 2px solid var(--border); background: #140d07; }
+.scan-frame.live { border-color: var(--sand); }
+.scan-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scan-frame.live::after { content: ""; position: absolute; inset: 14%; border-radius: 14px; border: 2px dashed rgba(243,233,216,.75); }
 
 /* host lobby kick button */
 .kick-btn { width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(138,59,46,.5);
@@ -244,6 +270,19 @@ body::before {
   }
 }
 @keyframes lantern { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* ---- fingers, not a mouse pointer: comfortable targets in any orientation -- */
+@media (pointer: coarse) {
+  .icon-btn { width: 44px; height: 44px; }
+  .btn, .menu-item { min-height: 44px; }
+  .kick-btn { width: 40px; height: 40px; margin-block: -7px; font-size: 15px; }
+}
+/* «ابدأ» stays in reach however long the roster gets — but not on a sideways phone,
+   where it would sit on top of the QR */
+@media (pointer: coarse) and (min-height: 520px) {
+  .cta { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; }
+  .cta:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
+}
 
 /* ---- phones (layout scale) ----------------------------------------------- */
 @media (max-width: 480px) {

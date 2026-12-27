@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import express from "express";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import { Room } from "./room.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,16 +22,25 @@ const rooms = new Map<string, Room>();
 const codes = () => new Set(rooms.keys());
 const MAX_ROOMS = 1000; // cap concurrent rooms so room-spam can't exhaust memory
 
-// Sweep aged-out rooms. The all-disconnected cleanup in broadcast() misses rooms
-// holding a "connected" ghost (e.g. one socket created two rooms) — age catches
-// everything enumeration misses.
+// Sweep dead rooms. "Nobody connected" does NOT mean abandoned: on phones, five
+// screens locking during the council drops all five sockets at once. An empty room
+// therefore waits EMPTY_GRACE_MS for its players to come back; the TTL catches any
+// room that merely looks occupied.
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const EMPTY_GRACE_MS = Number(process.env.EMPTY_GRACE_MS) || 10 * 60 * 1000;
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    if (now - room.lastActivity > ROOM_TTL_MS) { rooms.delete(code); console.log(`[sweep] room ${code} aged out`); }
+    const abandoned = room.emptySince != null && now - room.emptySince > EMPTY_GRACE_MS;
+    if (abandoned || now - room.lastActivity > ROOM_TTL_MS) { rooms.delete(code); console.log(`[sweep] room ${code} ${abandoned ? "abandoned" : "aged out"}`); }
   }
-}, 10 * 60 * 1000).unref();
+}, Math.min(60 * 1000, EMPTY_GRACE_MS)).unref();
+// at the cap, an empty room gives way to people who are actually here
+function makeSpace() {
+  if (rooms.size < MAX_ROOMS) return;
+  const oldest = [...rooms.values()].filter((r) => r.emptySince != null).sort((a, b) => a.emptySince! - b.emptySince!)[0];
+  if (oldest) rooms.delete(oldest.code);
+}
 
 // ---- input guards: every field crossing the wire is validated before use ----
 const isStr = (v: unknown, max = 64): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -50,11 +59,21 @@ function broadcast(room: Room) {
   for (const s of room.seats) {
     if (s.socketId) io.to(s.socketId).emit("view", room.viewFor(s.id));
   }
-  // tidy up abandoned rooms (no one connected)
-  if (room.seats.length === 0 || room.seats.every((s) => !s.connected)) rooms.delete(room.code);
+  // everyone left on purpose → gone now; everyone merely dropped → the sweep decides
+  if (room.seats.length === 0) rooms.delete(room.code);
+  room.emptySince = room.seats.some((s) => s.connected) ? null : room.emptySince ?? Date.now();
 }
 function roomOf(socket: { data: { code?: string } }) {
   return socket.data.code ? rooms.get(socket.data.code) : undefined;
+}
+// a socket sits in one room: leaving, creating or joining another gives up the old seat
+function leaveRoom(socket: Socket) {
+  const room = roomOf(socket);
+  if (!room) return;
+  room.leave(socket.data.playerId);
+  socket.leave(room.code);
+  socket.data.code = socket.data.playerId = undefined;
+  broadcast(room);
 }
 
 io.on("connection", (socket) => {
@@ -76,6 +95,8 @@ io.on("connection", (socket) => {
   on("host:create", (...args) => {
     const p = (args[0] ?? {}) as { name?: unknown }; const cb = cbOf(args);
     if (!isStr(p.name)) return;
+    leaveRoom(socket);
+    makeSpace();
     if (rooms.size >= MAX_ROOMS) return cb?.({ error: "الخوادم ممتلئة، جرّب بعد شوي" });
     const room = new Room(codes(), p.name);
     rooms.set(room.code, room);
@@ -94,6 +115,7 @@ io.on("connection", (socket) => {
     if (!room) return cb?.({ ok: false, error: "ما فيه غرفة بهذا الكود" });
     const r = room.addPlayer(p.name);
     if (!r.ok) return cb?.({ ok: false, error: r.error });
+    if (socket.data.playerId !== r.id) leaveRoom(socket);
     const seat = room.seatOf(r.id!);
     room.seats[seat].socketId = socket.id;
     socket.data.code = room.code;
@@ -114,6 +136,8 @@ io.on("connection", (socket) => {
     cb?.({ ok: true });
     broadcast(room);
   });
+
+  on("room:leave", () => leaveRoom(socket));
 
   on("host:start", act((r, id) => r.start(id)));
   on("assign:ready", act((r, id) => r.assignReadyFor(id)));
