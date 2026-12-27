@@ -9,8 +9,8 @@ const MONTH = 30 * 24 * 60 * 60; // browsers remember the way, so the second vis
 
 const http = createServer((req, res) => {
   if (req.url === "/healthz") { res.end("ok"); return; }
-  const { search } = new URL(req.url ?? "/", PAGE);
-  res.writeHead(301, { location: `${PAGE}/${search}`, "cache-control": `public, max-age=${MONTH}` }).end();
+  const { url = "" } = req, at = url.indexOf("?"); // cut, not parsed: the junk that bots ask for isn't always an address
+  res.writeHead(301, { location: `${PAGE}/${at < 0 ? "" : url.slice(at)}`, "cache-control": `public, max-age=${MONTH}` }).end();
 });
 
 const TEXT = "الموقع انتقل لعنوان جديد. أعد تحميل الصفحة وبتوصله.";
@@ -19,6 +19,8 @@ new Server(http, { cors: { origin: "*" } }).on("connection", (s) => {
   s.on("host:create", reply({ error: TEXT }));
   s.on("room:join", reply({ ok: false, error: TEXT }));
   s.on("room:reconnect", reply({ ok: false, error: TEXT }));
+  // a tab forgotten on some computer would keep this server up, using the hours the game needs
+  setTimeout(() => s.disconnect(true), 10 * 60 * 1000).unref();
 });
 
 http.listen(Number(process.env.PORT) || 3001, () => console.log(`moved → ${PAGE}`));

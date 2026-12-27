@@ -1,4 +1,5 @@
 // What the server says about itself, and the old address sending people to the new one.
+import net from "node:net";
 import { spawn } from "node:child_process";
 import { io } from "socket.io-client";
 process.env.PORT = "3989"; process.env.PAGE_URL = "https://page.test";
@@ -31,6 +32,10 @@ for (let i = 0; i < 80 && !(await fetch(`${OLD}/healthz`).then((r) => r.ok, () =
 const at = async (path: string) => { const r = await fetch(OLD + path, { redirect: "manual" }); return `${r.status} ${r.headers.get("location")}`; };
 check("العنوان القديم يوصّل للجديد ومعه الكود", (await at("/?code=K7PQ")) === "301 https://page.test/?code=K7PQ" && (await at("/")) === "301 https://page.test/", await at("/?code=K7PQ"));
 check("وما يوصّل لأي موقع ثاني", (await Promise.all(["//evil.test/?a=1", "/\\evil.test", "/https://evil.test", "/a?next=https://evil.test"].map(at))).every((l) => l.startsWith("301 https://page.test/")));
+// what bots ask for: sent raw, because fetch would tidy it up
+const raw = (line: string) => new Promise<string>((res) => { const c = net.connect(3988, "localhost", () => c.write(Buffer.from(`${line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`, "latin1"))); let got = ""; c.on("data", (d) => (got += d)).on("error", () => {}).on("close", () => res(got.split("\r\n")[0])); });
+const junk = await Promise.all(["GET //", "GET ///?code=%", "GET /\xe9\xff?code=\xe9", "GET http://[/", "OPTIONS *", "GET /?\\..//", "CONNECT evil.test:443", "HEAD //x:99999"].map(raw));
+check("وطلبات البوتات الغريبة ما تطيّحه", (await at("/?code=K7PQ")) === "301 https://page.test/?code=K7PQ", junk.map((l) => l.slice(9, 12) || "-").join(" "));
 const tab = io(OLD, { transports: ["websocket"] });
 const told = await Promise.all([["host:create", { name: "x" }], ["room:join", { code: "K7PQ", name: "x" }], ["room:reconnect", { code: "K7PQ", playerId: "x" }]].map(([ev, p]) => new Promise<{ ok?: boolean; error?: string }>((res) => tab.emit(ev as string, p, res))));
 check("وصفحة قديمة مفتوحة ينقال لها تتحدث", told.every((r) => !r.ok && r.error!.includes("عنوان جديد")));

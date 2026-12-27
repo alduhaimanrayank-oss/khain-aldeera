@@ -3,8 +3,10 @@ name: tests
 on: push
 permissions:
   contents: read
+# a newer push replaces the run before it, except on master: there every commit finishes its own
+# tests, because Render may be waiting for them
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

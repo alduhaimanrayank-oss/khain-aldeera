@@ -91,7 +91,10 @@ const drop = (r: Room, seat: number) => { r.seats[seat].connected = false; r.sea
 }
 {
   const p = new Phone("x"); const r = await p.ask("host:create", { name: "\u200b\u2800" });
-  check("المضيف باسم ما ينشاف: ما تنفتح غرفة", !r.code && !!r.error); p.s.close();
+  check("المضيف باسم ما ينشاف: ما تنفتح غرفة", !r.code && !!r.error);
+  // an update just went out: the room may still be on the server before this one
+  const early = await p.ask("room:join", { code: "ZZZZ", name: "x" }); process.uptime = () => 91; const later = await p.ask("room:join", { code: "ZZZZ", name: "x" });
+  check("السيرفر توّه اشتغل: «جرّب بعد دقيقة»، وبعدها «ما فيه غرفة»", early.error!.includes("جرّب بعد دقيقة") && later.error === "ما فيه غرفة بهذا الكود"); p.s.close();
 }
 
 // ---- 3) whoever left isn't dealt in again; whoever is just locked is ----
@@ -134,6 +137,22 @@ const drop = (r: Room, seat: number) => { r.seats[seat].connected = false; r.sea
   const r = table(5); r.start(r.hostId); const deal = r.game;
   check("غير المضيف ما يعيد الجولة", !r.restart(r.seats[1].id) && r.game === deal);
   check("المضيف يعيدها", r.restart(r.hostId) && r.game !== deal && r.viewFor(r.hostId).round === 2);
+}
+
+// ---- 6) the creator is gone for good: the role stops wandering ----
+{
+  const keeps = (r: Room, id: string) => { r.sit(id, "x"); const first = r.isHost(id); r.disconnect("x"); const lent = !r.isHost(id); r.sit(id, "x"); return first && lent && r.isHost(id); };
+  const seated = () => { const r = table(4); r.seats.forEach((s, i) => r.sit(s.id, `s${i}`)); return { r, ids: r.seats.map((s) => s.id) }; };
+  const k = seated(); k.r.disconnect("s0"); k.r.kick(k.ids[1], 0);
+  check("البديل شال مقعد المضيف الأول: الاستضافة ترجع له كل ما رجع", k.r.seats.length === 3 && keeps(k.r, k.ids[1]));
+  for (const where of ["lobby", "assignments"] as const) {
+    const l = seated(); if (where === "assignments") { l.r.sit(l.r.addPlayer("P5").id!, "s4"); l.r.start(l.ids[0]); }
+    for (let i = 1; i < l.r.seats.length; i++) l.r.disconnect(`s${i}`);
+    l.r.leave(l.ids[0]); l.r.sit(l.ids[2], "s2"); l.r.sit(l.ids[1], "s1");
+    check(`المضيف طلع والباقين جوالاتهم مقفلة (${where === "lobby" ? "باللوبي" : "بنص الجولة"}): أول واحد يرجع يستضيف ويبقى له`, keeps(l.r, l.ids[2]));
+  }
+  const c = seated(); c.r.disconnect("s2"); c.r.addPlayer("P3", "y", c.ids[3]); c.r.addPlayer("P3", "y", "new key"); c.r.seats[1].id = "new key"; c.r.answerClaim(c.r.hostId, 2, true);
+  check("مفتاح واحد ما ياخذ مقعدين", new Set(c.r.seats.map((s) => s.id)).size === 4);
 }
 
 console.log(fails ? `\n❌ ${fails} failure(s)` : "\n✅ seats: names, second phones, leavers, skip and restart");

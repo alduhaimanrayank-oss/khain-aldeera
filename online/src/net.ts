@@ -22,8 +22,8 @@ interface Me {
 const KEY = "khain";
 const STALE_MS = 3 * 60 * 60 * 1000; // that room is long over: open the first screen, don't wait for an answer
 const stores = (): Storage[] => { try { return isTouch() ? [sessionStorage, localStorage] : [sessionStorage]; } catch { return []; } };
-function stored(fits: (m: Me) => boolean): Me | null {
-  for (const s of stores()) {
+function stored(fits: (m: Me) => boolean, places = stores()): Me | null {
+  for (const s of places) {
     try {
       const m = JSON.parse(s.getItem(KEY) || "null") as Me | null;
       if (!m?.code || !m.playerId) continue;
@@ -50,8 +50,14 @@ let me = recall();
 let lastView: View | null = null;
 let connected = false;
 let notice = ""; // one-shot message shown on the landing screen (e.g. after a kick)
+let want: Want | null = null; // the request to get into a room that is still waiting for its answer
+const hidden = () => document.visibilityState === "hidden";
+let seen = hidden() ? 0 : Date.now(); // when this tab was last looked at: that's how the server picks between two tabs of one phone
 const subs = new Set<() => void>();
-const fire = () => subs.forEach((f) => f());
+const fire = () => { rest(); subs.forEach((f) => f()); };
+// A page nobody is looking at, with no seat and nothing left to say, lets go of its line: an open
+// line keeps the free server awake, and its hours for the month are limited.
+function rest() { if (hidden() && !me && !want && !socket.sendBuffer.length) socket.disconnect(); }
 
 export const takeNotice = () => { const n = notice; notice = ""; return n; };
 
@@ -60,16 +66,23 @@ export const takeNotice = () => { const n = notice; notice = ""; return n; };
 function rejoin() {
   const who = me;
   if (!who) return;
-  socket.emit("room:reconnect", who, (r: { ok: boolean; moved?: boolean; error?: string }) => {
+  // «خروج» in this phone's other tab counts here too, or this one would walk back in by itself
+  if (stored((m) => m.playerId === who.playerId && !!m.left, stores().slice(1))) { forget({ ...who, left: true }); return fire(); }
+  socket.emit("room:reconnect", { ...who, seen }, (r: { ok: boolean; moved?: boolean; error?: string }) => {
     if (r.ok || me !== who) return;
     if (lastView || r.moved) notice = r.error ?? "";
     forget(); fire();
   });
 }
 rejoin();
-// back from another app or a locked screen (this is also what makes the client
+// back from another app, a locked screen or another tab (this is also what makes the client
 // notice a connection that quietly died while it slept)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { rejoin(); freshen(); } });
+const looked = () => { seen = Date.now(); rejoin(); };
+document.addEventListener("visibilitychange", () => {
+  if (hidden()) return rest();
+  socket.connect(); looked(); freshen();
+});
+window.addEventListener("focus", looked); // two windows side by side: the one being used
 // an old tab moves to the new page, but never in the middle of a round or a request
 function freshen() { if ((!lastView || lastView.phase === "lobby") && !want) void refreshIfOld(); }
 
@@ -89,12 +102,14 @@ socket.on("disconnect", () => { connected = false; rejoin(); fire(); });
 // "asking" = my name is seated from another phone, and the host was asked about me.
 interface Entry { state: "idle" | "sending" | "asking"; error: string }
 interface Reply { ok?: boolean; code?: string; playerId?: string; ask?: boolean; error?: string }
+// key: my seat to be. Made here, so a request that goes out twice still gets one seat, and one room.
+interface Want { ev: "host:create" | "room:join"; p: { name: string; code?: string; key: string } }
+const newKey = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => n.toString(36)).join("");
 let entry: Entry = { state: "idle", error: "" };
-let want: { ev: "host:create" | "room:join"; p: { name: string; code?: string; key?: string } } | null = null;
-function enter(w: NonNullable<typeof want>) { want = w; entry = { state: "sending", error: "" }; knock(); fire(); }
+function enter(w: Want) { want = w; entry = { state: "sending", error: "" }; socket.connect(); knock(); fire(); }
 function knock() {
   const w = want;
-  if (w && socket.connected) socket.emit(w.ev, w.p, (r: Reply) => { if (want === w) answered(w.p.code, r); });
+  if (w && socket.connected) socket.emit(w.ev, { ...w.p, seen }, (r: Reply) => { if (want === w) answered(w.p.code, r); });
 }
 function answered(code: string | undefined, r: Reply) {
   if (r.ask) entry = { state: "asking", error: "" };
@@ -107,10 +122,10 @@ function answered(code: string | undefined, r: Reply) {
 }
 socket.on("seat", (r: Reply) => { if (want) answered(want.p.code, r); });
 
-export const createRoom = (name: string) => enter({ ev: "host:create", p: { name } });
+export const createRoom = (name: string) => enter({ ev: "host:create", p: { name, key: newKey() } });
 export function joinRoom(typed: string, name: string) {
   const code = typed.toUpperCase().trim();
-  enter({ ev: "room:join", p: { code, name, key: stored((m) => m.code === code)?.playerId } });
+  enter({ ev: "room:join", p: { code, name, key: stored((m) => m.code === code)?.playerId ?? newKey() } });
 }
 export function cancelEntry() {
   want = null; entry = { state: "idle", error: "" };
@@ -120,10 +135,11 @@ export function cancelEntry() {
 /** «خروج». The key stays on this phone, so whoever left by mistake walks back in without asking anyone. */
 export function leave() { socket.emit("room:leave"); forget(me && { ...me, left: true }); fire(); }
 
+export const now = () => ({ view: lastView, connected, entry, seated: !!me });
 export function useView() {
   const [, setN] = useState(0);
   useEffect(() => { const f = () => setN((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
-  return { view: lastView, connected, entry, seated: !!me };
+  return now();
 }
 export const crashed = (err: unknown) => report(SERVER, err, lastView?.players.map((p) => p.name) ?? []);
 

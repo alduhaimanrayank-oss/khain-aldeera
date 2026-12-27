@@ -33,7 +33,7 @@ function demoDeal(): { players: Player[] } {
 }
 
 interface Seat {
-  id: string; // the phone's secret key to this seat (survives reconnects, never shown to others)
+  id: string; // the phone's secret key to this seat. It makes the key itself, so asking again (the first answer got lost) finds the same seat
   name: string;
   socketId: string | null;
   connected: boolean;
@@ -74,7 +74,7 @@ export class Room {
   hostId: string;
   ownerId: string; // who created the room — the host role returns to them (see settleHost)
   seats: Seat[] = [];
-  claims = new Map<string, string>(); // seat id → the other phone (socket) asking to take it over
+  claims = new Map<string, { phone: string; key: string }>(); // seat id → the other phone (socket) asking to take it over
   phase: RoomPhase = "lobby";
   round = 0; // counts the deals, so every screen starts fresh when the cards are dealt again
   agentPick: number | null = null; // how many عملاء the host asked for; null = the usual third
@@ -93,9 +93,9 @@ export class Room {
   private rev = 0; // counts the changes, so the newest copy wins
   private saved = ""; private copy = "";
 
-  constructor(taken: Set<string>, hostName: string) {
+  constructor(taken: Set<string>, hostName: string, key: string = randomUUID()) {
     this.code = makeCode(taken);
-    const host: Seat = { id: randomUUID(), name: cleanName(hostName) || "اللاعب", socketId: null, connected: true, left: false };
+    const host: Seat = { id: key, name: cleanName(hostName) || "اللاعب", socketId: null, connected: true, left: false };
     this.hostId = this.ownerId = host.id;
     this.seats.push(host);
   }
@@ -161,53 +161,49 @@ export class Room {
   /** Someone typed a name. The phone that already owns a seat here shows its key and is
    *  simply back. Any OTHER phone typing a seated player's name is only claiming to be
    *  them — a seat shows its owner's secret team — so the host has to say yes first. */
-  addPlayer(name: string, phone = "", key?: string): { id?: string; ask?: boolean; error?: string } {
-    if (key && this.seatOf(key) >= 0) return { id: key };
+  addPlayer(name: string, phone = "", key: string = randomUUID()): { id?: string; ask?: boolean; error?: string } {
+    if (this.seatOf(key) >= 0) return { id: key };
     const clean = cleanName(name);
     if (!clean) return { error: "اكتب اسم واضح بحروف أو أرقام" };
     // names must be unique, or nobody knows who the table is talking about
     const twin = this.seats.find((s) => nameKey(s.name) === nameKey(clean));
     if (twin) {
-      if (twin.connected || (this.claims.get(twin.id) ?? phone) !== phone) return { error: "الاسم مأخوذ، اختر اسم ثاني" };
-      this.claims.set(twin.id, phone);
+      if (twin.connected || (this.claims.get(twin.id)?.phone ?? phone) !== phone) return { error: "الاسم مأخوذ، اختر اسم ثاني" };
+      this.claims.set(twin.id, { phone, key });
       return { ask: true };
     }
     if (this.phase !== "lobby") return { error: "اللعبة بدأت. إذا كنت معهم، اكتب اسمك نفسه ويوافق المضيف على رجوعك." };
     if (this.seats.length >= MAX_PLAYERS) return { error: "الغرفة ممتلئة، الحد الأقصى ١٠ لاعبين" };
-    const id = randomUUID();
-    this.seats.push({ id, name: clean, socketId: null, connected: true, left: false });
+    this.seats.push({ id: key, name: clean, socketId: null, connected: true, left: false });
     this.settleHost();
-    return { id };
+    return { id: key };
   }
-  /** The host's answer to a claim. «Yes» hands the seat over under a NEW key, so
-   *  the phone that had it before is out for good. */
+  /** The host's answer to a claim. «Yes» hands the seat over to the new phone's own key,
+   *  so the phone that had it before is out for good. */
   answerClaim(by: string, seat: number, yes: boolean): { phone: string; id?: string } | null {
     const s = this.seats[seat];
-    const phone = s && this.claims.get(s.id);
-    if (!phone || !this.isHost(by)) return null;
+    const claim = s && this.claims.get(s.id);
+    if (!claim || !this.isHost(by)) return null;
+    const { phone, key } = claim;
     this.claims.delete(s.id);
-    if (!yes) return { phone };
-    const id = randomUUID();
-    if (this.ownerId === s.id) this.ownerId = id;
-    s.id = id;
-    return { phone, id };
+    if (!yes || this.seatOf(key) >= 0) return { phone }; // one key, one seat
+    if (this.ownerId === s.id) this.ownerId = key;
+    s.id = key;
+    return { phone, id: key };
   }
-  dropClaim(phone: string) { for (const [id, p] of this.claims) if (p === phone) this.claims.delete(id); }
+  dropClaim(phone: string) { for (const [id, c] of this.claims) if (c.phone === phone) this.claims.delete(id); }
   /** Claims nobody needs to answer any more: the seat's owner is back, or the seat is gone. */
   staleClaims(): string[] {
     const over = [...this.claims].filter(([id]) => this.seats.find((s) => s.id === id)?.connected !== false);
     for (const [id] of over) this.claims.delete(id);
-    return over.map(([, phone]) => phone);
+    return over.map(([, c]) => c.phone);
   }
 
-  /** Put a phone in its seat. The newest one wins: returns the socket that had the
-   *  seat until now (the same phone's other tab), so the server can let it go. */
-  sit(id: string, socketId: string): string | null {
+  /** Put a phone in its seat. */
+  sit(id: string, socketId: string) {
     const s = this.seats[this.seatOf(id)];
-    const before = s.socketId;
     s.socketId = socketId; s.connected = true; s.left = false;
     this.settleHost();
-    return before === socketId ? null : before;
   }
   disconnect(socketId: string) {
     const s = this.seats.find((x) => x.socketId === socketId);
@@ -233,6 +229,8 @@ export class Room {
     const here = (id: string) => this.seats.some((s) => s.id === id && s.connected);
     if (here(this.ownerId)) this.hostId = this.ownerId;
     else if (!here(this.hostId) && !this.settling) this.hostId = this.seats.find((s) => s.connected)?.id ?? this.hostId;
+    // the creator left, or was removed: from now on the role returns to whoever hosts
+    if (this.seats[this.seatOf(this.ownerId)]?.left !== false) this.ownerId = this.hostId;
   }
 
   // before five have joined, the lobby previews a table of five
@@ -405,6 +403,7 @@ export class Room {
     if (targetSeat < 0 || targetSeat >= this.seats.length) return null;
     if (this.seats[targetSeat].id === this.hostId) return null; // host can't kick self
     const [removed] = this.seats.splice(targetSeat, 1);
+    this.settleHost();
     return removed.socketId;
   }
 

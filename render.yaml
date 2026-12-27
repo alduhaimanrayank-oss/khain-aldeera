@@ -17,7 +17,7 @@ services:
     buildCommand: npm ci --include=dev && npm run build:page
     staticPublishPath: dist
     autoDeployTrigger: checksPass
-    buildFilter: &ours
+    buildFilter:
       paths: [online/**, src/**]
       ignoredPaths: [online/e2e/**]
     envVars:
@@ -56,7 +56,9 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
-    buildFilter: *ours
+    buildFilter:
+      paths: [online/**, src/**]
+      ignoredPaths: [online/e2e/**]
     envVars:
       - key: NODE_ENV
         value: production
@@ -77,7 +79,9 @@ services:
     startCommand: npm start
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
-    buildFilter: *ours
+    buildFilter:
+      paths: [online/**, src/**]
+      ignoredPaths: [online/e2e/**]
     envVars:
       - key: NODE_ENV
         value: production

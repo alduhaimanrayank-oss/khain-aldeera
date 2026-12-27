@@ -1,6 +1,6 @@
 // All the suites at once (each has its own ports).  npm test · node server/test.mjs seattest linktest
 import { spawn } from "node:child_process";
-const SUITES = ["seattest", "restarttest", "linktest", "fixtest", "feattest", "phonetest", "agenttest", "healthtest", "smoke", "sim"];
+const SUITES = ["seattest", "tabtest", "restarttest", "linktest", "fixtest", "feattest", "phonetest", "agenttest", "healthtest", "smoke", "sim"];
 const picked = process.argv.slice(2);
 const failed = [];
 await Promise.all((picked.length ? picked : SUITES).map((name) => new Promise((done) => {

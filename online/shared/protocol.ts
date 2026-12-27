@@ -81,13 +81,15 @@ export interface View {
 }
 
 // client → server
+// key: my seat. The phone makes it up, so a request sent twice still gets one seat.
+// seen: when this tab was last looked at. Two tabs of one phone share a seat, and the latest has it.
 export interface C2S {
-  "host:create": (p: { name: string }, cb: (r: { code?: string; playerId?: string; error?: string }) => void) => void;
-  // key: the seat this phone already had in the room, if any. ask: that name is seated from another phone,
-  // so the host was asked — the answer arrives as «seat»
-  "room:join": (p: { code: string; name: string; key?: string }, cb: (r: { ok: boolean; playerId?: string; ask?: boolean; error?: string }) => void) => void;
+  "host:create": (p: { name: string; key?: string; seen?: number }, cb: (r: { code?: string; playerId?: string; error?: string }) => void) => void;
+  // key: the seat this phone already had in the room, or a new one. ask: that name is seated from another
+  // phone, so the host was asked — the answer arrives as «seat»
+  "room:join": (p: { code: string; name: string; key?: string; seen?: number }, cb: (r: { ok: boolean; playerId?: string; ask?: boolean; error?: string }) => void) => void;
   // copy: the locked copy of the room this phone carries (server/copy.ts), in case the server restarted
-  "room:reconnect": (p: { code: string; playerId: string; copy?: string }, cb: (r: { ok: boolean; moved?: boolean; error?: string }) => void) => void; // moved: the room is on, but not my seat
+  "room:reconnect": (p: { code: string; playerId: string; copy?: string; seen?: number }, cb: (r: { ok: boolean; moved?: boolean; error?: string }) => void) => void; // moved: the room is on, but not my seat
   "room:leave": () => void; // «خروج» — give up my seat (lobby) / out from the next deal (mid-game); also withdraws a claim
   "host:answer": (p: { seat: number; yes: boolean }) => void; // may that other phone take the seat?
   "host:setAgents": (p: { count: number }) => void; // lobby only: how many عملاء (1–3)
@@ -111,6 +113,6 @@ export interface C2S {
 // server → client
 export interface S2C {
   view: (v: View, copy?: string) => void; // copy: keep it, and send it back with room:reconnect
-  kicked: (why: string) => void; // you're out of the room (the host removed you, or your seat has a new phone)
+  kicked: (why: string) => void; // you're out of the room (the host removed you, your seat has a new phone, or the room is over)
   seat: (r: { ok: boolean; playerId?: string; error?: string }) => void; // the host answered your claim
 }

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import express from "express";
@@ -31,8 +32,8 @@ const MAX_ROOMS = 1000; // cap concurrent rooms so room-spam can't exhaust memor
 // Sweep dead rooms. "Nobody connected" does NOT mean abandoned: on phones, five
 // screens locking during the council drops all five sockets at once. An empty room
 // therefore waits EMPTY_GRACE_MS for its players to come back; the TTL catches any
-// room that merely looks occupied.
-const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+// room that merely looks occupied (a page left open on a computer overnight).
+const ROOM_TTL_MS = Number(process.env.ROOM_TTL_MS) || 3 * 60 * 60 * 1000;
 const EMPTY_GRACE_MS = Number(process.env.EMPTY_GRACE_MS) || 10 * 60 * 1000;
 setInterval(() => {
   const now = Date.now();
@@ -40,16 +41,18 @@ setInterval(() => {
     const abandoned = room.emptySince != null && now - room.emptySince > EMPTY_GRACE_MS;
     if (abandoned || now - room.lastActivity > ROOM_TTL_MS) { closeRoom(room); console.log(`[sweep] room ${code} ${abandoned ? "abandoned" : "aged out"}`); }
   }
-}, Math.min(60 * 1000, EMPTY_GRACE_MS)).unref();
+}, Math.min(60 * 1000, EMPTY_GRACE_MS, ROOM_TTL_MS)).unref();
 // at the cap, an empty room gives way to people who are actually here
 function makeSpace() {
   if (rooms.size < MAX_ROOMS) return;
   const oldest = [...rooms.values()].filter((r) => r.emptySince != null).sort((a, b) => a.emptySince! - b.emptySince!)[0];
   if (oldest) closeRoom(oldest);
 }
+const ENDED = "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني.";
 function closeRoom(room: Room) {
   if (rooms.get(room.code) === room) rooms.delete(room.code);
-  for (const phone of room.claims.values()) answer(phone, { ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
+  for (const { phone } of room.claims.values()) answer(phone, { ok: false, error: ENDED });
+  for (const s of room.seats) if (s.socketId) evict(s.socketId, ENDED);
 }
 
 // ---- input guards: every field crossing the wire is validated before use ----
@@ -92,18 +95,24 @@ function leaveRoom(socket: Socket) {
   socket.data.code = socket.data.playerId = undefined;
   broadcast(room);
 }
+// One phone can have the game open in two tabs (the invite was tapped twice), and both come back
+// when its Wi-Fi does. Each says when it was last looked at, and only the latest has the seat:
+// otherwise the tab in the player's hand goes dead, or both act as one player.
+function lookedAt(socket: Socket, seen: unknown) { if (typeof seen === "number") socket.data.seen = seen; }
 function takeSeat(room: Room, id: string, socket: Socket) {
   if (socket.data.playerId !== id) leaveRoom(socket);
-  const other = room.sit(id, socket.id); // the same phone's other tab: it lets go, or both could act as one player
-  const tab = other && io.sockets.sockets.get(other);
-  if (tab) tab.data.code = tab.data.playerId = undefined;
+  const tab = io.sockets.sockets.get(room.seats[room.seatOf(id)].socketId ?? "");
+  if (tab && tab !== socket) {
+    if (socket.data.seen < tab.data.seen) return;
+    tab.data.code = tab.data.playerId = undefined;
+  }
+  room.sit(id, socket.id);
   socket.data.code = room.code;
   socket.data.playerId = id;
   socket.data.copy = undefined; // just sat down: send it the room's copy
 }
 
 // ---- after a restart: a phone brings its room back (see copy.ts) ----
-const COPY_TTL_MS = 3 * 60 * 60 * 1000;
 // Until this passes, nobody takes over hosting or gets skipped. During an update the old server
 // keeps its phones for another minute, so the last ones arrive that much later.
 const SETTLE_MS = Number(process.env.SETTLE_MS) || 75 * 1000;
@@ -111,7 +120,7 @@ const SETTLE_MS = Number(process.env.SETTLE_MS) || 75 * 1000;
  *  same room replaces it, and everyone already seated stays seated. */
 function bringBack(code: string, id: string, copy: string) {
   const s = unlock(copy);
-  if (!s || s.code !== code || Date.now() - s.at > COPY_TTL_MS || !s.seats.some((x) => x.id === id)) return;
+  if (!s || s.code !== code || Date.now() - s.at > ROOM_TTL_MS || !s.seats.some((x) => x.id === id)) return;
   const now = rooms.get(code);
   if (now ? !now.isBehind(s) : (makeSpace(), rooms.size >= MAX_ROOMS)) return;
   const room = Room.from(s, copy);
@@ -168,24 +177,32 @@ io.on("connection", (socket) => {
   };
 
   on("host:create", (...args) => {
-    const p = (args[0] ?? {}) as { name?: unknown }; const cb = cbOf(args);
+    const p = (args[0] ?? {}) as { name?: unknown; key?: unknown; seen?: unknown }; const cb = cbOf(args);
     if (!isStr(p.name) || !cleanName(p.name)) return cb?.({ error: "اكتب اسم واضح بحروف أو أرقام" });
-    leaveRoom(socket);
-    makeSpace();
-    if (rooms.size >= MAX_ROOMS) return cb?.({ error: "الخوادم ممتلئة، جرّب بعد شوي" });
-    const room = new Room(codes(), p.name);
-    rooms.set(room.code, room);
-    takeSeat(room, room.hostId, socket);
-    cb?.({ code: room.code, playerId: room.hostId });
+    const key = isStr(p.key) ? p.key : randomUUID();
+    // the same request again (the line dropped before our answer) → the same room, not a second one
+    let room = [...rooms.values()].find((r) => r.seatOf(key) >= 0);
+    if (!room) {
+      leaveRoom(socket);
+      makeSpace();
+      if (rooms.size >= MAX_ROOMS) return cb?.({ error: "الخوادم ممتلئة، جرّب بعد شوي" });
+      room = new Room(codes(), p.name, key);
+      rooms.set(room.code, room);
+    }
+    lookedAt(socket, p.seen);
+    takeSeat(room, key, socket);
+    cb?.({ code: room.code, playerId: key });
     broadcast(room);
   });
 
   on("room:join", (...args) => {
-    const p = (args[0] ?? {}) as { code?: unknown; name?: unknown; key?: unknown }; const cb = cbOf(args);
+    const p = (args[0] ?? {}) as { code?: unknown; name?: unknown; key?: unknown; seen?: unknown }; const cb = cbOf(args);
     if (!isStr(p.code, 8) || !isStr(p.name)) return cb?.({ ok: false, error: "بيانات غير صحيحة" });
     const room = rooms.get(p.code.toUpperCase().trim());
-    if (!room) return cb?.({ ok: false, error: "ما فيه غرفة بهذا الكود" });
+    // just started: the room may still be on its way here from the server before us (see SETTLE_MS)
+    if (!room) return cb?.({ ok: false, error: process.uptime() < 90 ? "ما لقينا الغرفة. إذا الكود صحيح، جرّب بعد دقيقة." : "ما فيه غرفة بهذا الكود" });
     dropClaim(socket);
+    lookedAt(socket, p.seen);
     const r = room.addPlayer(p.name, socket.id, isStr(p.key) ? p.key : undefined);
     if (r.ask) { leaveRoom(socket); socket.data.claim = room.code; }
     else if (!r.id) return cb?.({ ok: false, error: r.error });
@@ -206,12 +223,13 @@ io.on("connection", (socket) => {
   });
 
   on("room:reconnect", (...args) => {
-    const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown; copy?: unknown }; const cb = cbOf(args);
+    const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown; copy?: unknown; seen?: unknown }; const cb = cbOf(args);
     if (!isStr(p.code, 8) || !isStr(p.playerId, 64)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
     if (isStr(p.copy, 20_000)) bringBack(p.code, p.playerId, p.copy);
     const room = rooms.get(p.code);
-    if (!room) return cb?.({ ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
+    if (!room) return cb?.({ ok: false, error: ENDED });
     if (room.seatOf(p.playerId) < 0) return cb?.({ ok: false, moved: true, error: NO_SEAT });
+    lookedAt(socket, p.seen);
     takeSeat(room, p.playerId, socket);
     cb?.({ ok: true });
     broadcast(room);
