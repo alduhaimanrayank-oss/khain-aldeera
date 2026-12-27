@@ -6,10 +6,11 @@ import { CARD_LABEL, PUBLIC_LABEL, TEAM_LABEL, TEAM_LABEL_LAM, sudfaResult } fro
 import { Player, publicKind, isConditionalWin } from "../../src/types";
 import type { PublicCardKind, Team } from "../../src/types";
 import type { View, RoomPhase, CardView } from "../shared/protocol";
+import { cleanName, nameKey } from "../shared/names";
 
 // What the table is told (on hover) about each public operation — never the secret content.
 const PUBLIC_DESC: Record<PublicCardKind, string> = {
-  telegram: "برقية: عند صاحبها معلومة عن فريق لاعب، وممكن تكون صدق أو كذب.",
+  telegram: "برقية: عند صاحبها معلومة عن فريق لاعب.",
   sayda: "صِيدَة: صاحبها صاد لاعبين في نفس الفريق (لكن ما يدري أي فريق).",
   khasmain: "خصمين: صاحبها يعرف لاعبين على طرفين مختلفين.",
   sudfa: "مواجهة: يختار لاعب، والاثنين بس يشوفون إذا واحد منهم عميل.",
@@ -40,24 +41,26 @@ function demoDeal(): { players: Player[] } {
 }
 
 interface Seat {
-  id: string; // stable playerId (survives reconnects)
+  id: string; // the phone's secret key to this seat (survives reconnects, never shown to others)
   name: string;
   socketId: string | null;
   connected: boolean;
+  left: boolean; // pressed «خروج» mid-round: the cards stay dealt, but they're out of the next deal
 }
 
 // 5–10 players. العملاء ≈ الثلث (the engine's agentCountFor) unless the host picks 1–3
 const MAX_AGENTS = 3;
 
 // Legal phase transitions — the state machine is enforced here, not by scattered
-// guards. «assignments» is reachable from every in-game phase (إعادة اللعبة).
+// guards. «assignments» is reachable from every in-game phase (إعادة اللعبة), and so
+// is «lobby»: that re-deal lands there when too few players are left.
 const NEXT: Record<RoomPhase, RoomPhase[]> = {
   lobby: ["assignments"],
-  assignments: ["opsIntro", "assignments"],
-  opsIntro: ["operations", "assignments"],
-  operations: ["discussion", "assignments"],
-  discussion: ["voting", "assignments"],
-  voting: ["results", "assignments"],
+  assignments: ["opsIntro", "assignments", "lobby"],
+  opsIntro: ["operations", "assignments", "lobby"],
+  operations: ["discussion", "assignments", "lobby"],
+  discussion: ["voting", "assignments", "lobby"],
+  voting: ["results", "assignments", "lobby"],
   results: ["assignments", "lobby"],
 };
 
@@ -75,7 +78,9 @@ export class Room {
   hostId: string;
   ownerId: string; // who created the room — the host role returns to them (see settleHost)
   seats: Seat[] = [];
+  claims = new Map<string, string>(); // seat id → the other phone (socket) asking to take it over
   phase: RoomPhase = "lobby";
+  round = 0; // counts the deals, so every screen starts fresh when the cards are dealt again
   agentPick: number | null = null; // how many عملاء the host asked for; null = the usual third
   lastActivity = Date.now(); // touched on every event — lets the server sweep dead rooms
   emptySince: number | null = null; // epoch ms since nobody has been connected (null = someone is here)
@@ -91,7 +96,7 @@ export class Room {
 
   constructor(taken: Set<string>, hostName: string) {
     this.code = makeCode(taken);
-    const host: Seat = { id: randomUUID(), name: hostName.trim().slice(0, 16) || "اللاعب", socketId: null, connected: true };
+    const host: Seat = { id: randomUUID(), name: cleanName(hostName) || "اللاعب", socketId: null, connected: true, left: false };
     this.hostId = this.ownerId = host.id;
     this.seats.push(host);
   }
@@ -124,28 +129,56 @@ export class Room {
     return this.phase === "discussion" || this.phase === "voting" || this.phase === "results";
   }
 
-  addPlayer(name: string): { ok: boolean; id?: string; error?: string } {
-    const norm = name.trim().slice(0, 16) || "اللاعب";
-    // rejoin: a crashed/closed tab reclaims its seat by joining with the SAME name
-    // (sessionStorage identity dies with the tab, so this is the recovery path)
-    const lost = this.seats.find((s) => !s.connected && s.name === norm);
-    if (lost) { lost.connected = true; this.settleHost(); return { ok: true, id: lost.id }; }
-    if (this.phase !== "lobby") return { ok: false, error: "اللعبة بدأت، إذا طاح اتصالك ادخل بنفس اسمك بالضبط يرجع لك مقعدك" };
-    if (this.seats.length >= MAX_PLAYERS) return { ok: false, error: "الغرفة ممتلئة، الحد الأقصى ١٠ لاعبين" };
-    // names must be unique: they're the rejoin key (and ambiguity kills deduction talk)
-    if (this.seats.some((s) => s.name === norm)) return { ok: false, error: "الاسم مأخوذ، اختر اسم ثاني" };
+  /** Someone typed a name. The phone that already owns a seat here shows its key and is
+   *  simply back. Any OTHER phone typing a seated player's name is only claiming to be
+   *  them — a seat shows its owner's secret team — so the host has to say yes first. */
+  addPlayer(name: string, phone = "", key?: string): { id?: string; ask?: boolean; error?: string } {
+    if (key && this.seatOf(key) >= 0) return { id: key };
+    const clean = cleanName(name);
+    if (!clean) return { error: "اكتب اسم واضح بحروف أو أرقام" };
+    // names must be unique, or nobody knows who the table is talking about
+    const twin = this.seats.find((s) => nameKey(s.name) === nameKey(clean));
+    if (twin) {
+      if (twin.connected || (this.claims.get(twin.id) ?? phone) !== phone) return { error: "الاسم مأخوذ، اختر اسم ثاني" };
+      this.claims.set(twin.id, phone);
+      return { ask: true };
+    }
+    if (this.phase !== "lobby") return { error: "اللعبة بدأت. إذا كنت معهم، اكتب اسمك نفسه ويوافق المضيف على رجوعك." };
+    if (this.seats.length >= MAX_PLAYERS) return { error: "الغرفة ممتلئة، الحد الأقصى ١٠ لاعبين" };
     const id = randomUUID();
-    this.seats.push({ id, name: norm, socketId: null, connected: true });
+    this.seats.push({ id, name: clean, socketId: null, connected: true, left: false });
     this.settleHost();
-    return { ok: true, id };
+    return { id };
+  }
+  /** The host's answer to a claim. «Yes» hands the seat over under a NEW key, so
+   *  the phone that had it before is out for good. */
+  answerClaim(by: string, seat: number, yes: boolean): { phone: string; id?: string } | null {
+    const s = this.seats[seat];
+    const phone = s && this.claims.get(s.id);
+    if (!phone || !this.isHost(by)) return null;
+    this.claims.delete(s.id);
+    if (!yes) return { phone };
+    const id = randomUUID();
+    if (this.ownerId === s.id) this.ownerId = id;
+    s.id = id;
+    return { phone, id };
+  }
+  dropClaim(phone: string) { for (const [id, p] of this.claims) if (p === phone) this.claims.delete(id); }
+  /** Claims nobody needs to answer any more: the seat's owner is back, or the seat is gone. */
+  staleClaims(): string[] {
+    const over = [...this.claims].filter(([id]) => this.seats.find((s) => s.id === id)?.connected !== false);
+    for (const [id] of over) this.claims.delete(id);
+    return over.map(([, phone]) => phone);
   }
 
-  reconnect(id: string, socketId: string): boolean {
-    const s = this.seats.find((x) => x.id === id);
-    if (!s) return false;
-    s.socketId = socketId; s.connected = true;
+  /** Put a phone in its seat. The newest one wins: returns the socket that had the
+   *  seat until now (the same phone's other tab), so the server can let it go. */
+  sit(id: string, socketId: string): string | null {
+    const s = this.seats[this.seatOf(id)];
+    const before = s.socketId;
+    s.socketId = socketId; s.connected = true; s.left = false;
     this.settleHost();
-    return true;
+    return before === socketId ? null : before;
   }
   disconnect(socketId: string) {
     const s = this.seats.find((x) => x.socketId === socketId);
@@ -160,7 +193,7 @@ export class Room {
     const i = this.seatOf(id);
     if (i < 0) return;
     if (this.phase === "lobby") this.seats.splice(i, 1);
-    else { this.seats[i].connected = false; this.seats[i].socketId = null; }
+    else { this.seats[i].connected = false; this.seats[i].socketId = null; this.seats[i].left = true; }
     if (id === this.ownerId) this.ownerId = this.seats.find((s) => s.connected)?.id ?? this.ownerId;
     this.settleHost();
   }
@@ -198,7 +231,7 @@ export class Room {
   }
 
   private fresh() { this.picks.clear(); this.opAcks.clear(); this.assignReady.clear(); this.votes.clear(); this.jailedSeat = null; this.turn = 0; this.order = []; this.discussionEndsAt = null; }
-  private beginAssignments() { this.fresh(); this.setPhase("assignments"); }
+  private beginAssignments() { this.fresh(); this.round++; this.setPhase("assignments"); }
   private deal(): { players: Player[] } {
     // review-only backdoor: never active in production, even if the env leaks in
     if (process.env.DEMO_DEAL && process.env.NODE_ENV !== "production" && this.seats.length === 5) return demoDeal();
@@ -214,11 +247,21 @@ export class Room {
     return true;
   }
 
-  // any player can restart mid-game → re-deal the SAME players/names
-  restart(by: string): boolean {
-    if (this.phase === "lobby" || !this.game || this.seatOf(by) < 0) return false;
+  // whoever pressed «خروج» doesn't come along (a locked phone does: they're still at the table)
+  private dropLeavers() { this.seats = this.seats.filter((s) => s.connected || !s.left); }
+  /** Deal again to everyone who is still playing — or, with too few left, wait in the lobby. */
+  private dealAgain() {
+    this.dropLeavers();
+    if (!this.canStart()) { this.backToLobby(); return; }
     this.game = this.deal();
     this.beginAssignments();
+  }
+  private backToLobby() { this.dropLeavers(); this.game = null; this.fresh(); this.setPhase("lobby"); }
+
+  // the host can restart mid-game (host only: anyone about to be caught could wipe the round)
+  restart(by: string): boolean {
+    if (!this.isHost(by) || this.phase === "lobby" || !this.game) return false;
+    this.dealAgain();
     return true;
   }
 
@@ -320,13 +363,10 @@ export class Room {
   }
 
   playAgain(by: string) {
-    if (!this.isHost(by) || this.phase !== "results") return;
-    this.game = this.deal();
-    this.beginAssignments();
+    if (this.isHost(by) && this.phase === "results") this.dealAgain();
   }
   toLobby(by: string) {
-    if (!this.isHost(by) || this.phase !== "results") return;
-    this.game = null; this.fresh(); this.setPhase("lobby");
+    if (this.isHost(by) && this.phase === "results") this.backToLobby();
   }
 
   // host removes a player — LOBBY only (mid-game seat removal would desync the deal).
@@ -339,30 +379,32 @@ export class Room {
     return removed.socketId;
   }
 
-  // host force-advances past a DISCONNECTED/stuck player so a rage-quit can't
-  // deadlock the room. Phase-aware; each branch mirrors the normal advance.
+  // host force-advances past a DISCONNECTED player so a rage-quit can't deadlock the
+  // room. Phase-aware; each branch mirrors the normal advance. Checked again here, not
+  // only on the button: a double tap must never skip the next player, who is present.
   hostSkip(by: string) {
-    if (!this.isHost(by)) return;
+    if (!this.isHost(by) || !this.stuck()) return;
     if (this.phase === "assignments") { this.seats.forEach((_, i) => this.assignReady.add(i)); this.setPhase("opsIntro"); }
     else if (this.phase === "operations") { this.advanceTurn(); }
     else if (this.phase === "voting") { this.tally(); }
   }
 
-  // is the current phase genuinely stuck on a DISCONNECTED player? (drives the
-  // host's «تخطّي» button — hidden when everyone who needs to act is present)
-  private waitingOnDisconnected(): boolean {
-    if (this.phase === "assignments") {
-      return this.seats.some((s, i) => !this.assignReady.has(i) && !s.connected);
-    }
-    if (this.phase === "operations") {
-      // the player on turn, or the one they picked: مواجهة and نقطة تفتيش wait for both
-      const cur = this.currentSeat();
-      return [cur, this.picks.get(cur)].some((seat) => seat != null && !this.seats[seat].connected);
-    }
-    if (this.phase === "voting") {
-      return this.votes.size < this.seats.length && this.seats.some((s) => !s.connected);
-    }
-    return false;
+  /** The seats this phase still needs something from. */
+  private waitingFor(): number[] {
+    const seats = this.seats.map((_, i) => i);
+    if (this.phase === "assignments") return seats.filter((i) => !this.assignReady.has(i));
+    if (this.phase === "voting") return seats.filter((i) => !this.votes.has(i));
+    if (this.phase !== "operations") return [];
+    const cur = this.currentSeat(), target = this.picks.get(cur);
+    if (target == null) return [cur];
+    // نقطة تفتيش waits for the chosen player to close it; مواجهة for whichever of the two hasn't confirmed
+    return this.player(cur).card.type === "eteraf" ? [target] : [cur, target].filter((i) => !this.opAcks.has(i));
+  }
+  /** Stuck = everyone we're still waiting for is DISCONNECTED (drives the host's
+   *  «تخطّي»). While someone present still has to act, a skip would cut them off. */
+  private stuck(): boolean {
+    const waiting = this.waitingFor();
+    return waiting.length > 0 && waiting.every((i) => !this.seats[i].connected);
   }
 
   // ---- build the private view for a given player ----
@@ -370,12 +412,17 @@ export class Room {
     const seat = this.seatOf(id);
     const base: View = {
       phase: this.phase,
+      round: this.round,
       code: this.code,
       minPlayers: MIN_PLAYERS,
       maxPlayers: MAX_PLAYERS,
       you: { seat, name: this.seats[seat]?.name ?? "", isHost: this.isHost(id) },
       players: this.seats.map((s, i) => ({ seat: i, name: s.name, connected: s.connected, isHost: s.id === this.hostId })),
     };
+
+    if (this.isHost(id) && this.claims.size) {
+      base.claims = this.seats.flatMap((s, i) => (this.claims.has(s.id) ? [{ seat: i, name: s.name }] : []));
+    }
 
     if (this.phase === "lobby") {
       base.agentCount = this.agentCount();
@@ -385,7 +432,7 @@ export class Room {
     }
 
     // host skip-valve: offered only when genuinely stuck on a disconnected player
-    if (this.isHost(id) && this.waitingOnDisconnected()) base.canSkip = true;
+    if (this.isHost(id) && this.stuck()) base.canSkip = true;
 
     // your OWN team rides along in every in-game phase (private to you) so the menu's
     // «اعرض فريقي» peek can always show it. Shows the ORIGINAL team until a منقلب's

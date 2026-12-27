@@ -1,4 +1,4 @@
-// Regression suite: rejoin-by-name, مواجهة pick visibility, خبر post-flip truth,
+// Regression suite: rejoin from a new tab, مواجهة pick visibility, خبر post-flip truth,
 // the flip-aware «اعرض فريقي» peek, AND that hostile payloads can't crash the
 // server (the input-validation DoS fix).
 import { Room } from "./room.ts";
@@ -51,7 +51,7 @@ const check = (label: string, cond: boolean, got?: string) => {
   check("البيك في المجلس: flipped", v1.myTeam === "agents" && v1.flipped === true);
 }
 
-// ---------- Part B: live sockets (rejoin-by-name + duplicate names) ----------
+// ---------- Part B: live sockets (rejoin from a new tab + duplicate names) ----------
 process.env.PORT = "3996";
 await import("./main.ts");
 await new Promise((res) => setTimeout(res, 400));
@@ -101,10 +101,13 @@ const sRes: { ok: boolean; error?: string } = await new Promise((res) => strange
 check("اسم غريب وسط اللعبة يترفض", !sRes.ok, sRes.error);
 stranger.close();
 
-// نورة opens a FRESH tab and joins with the same name → reclaims her seat
+// نورة opens a FRESH tab and types the same name → the host is asked, says yes, and she has her seat
 const nora2 = client("نورة2");
-const rj: { ok: boolean; playerId?: string } = await new Promise((res) => nora2.emit("room:join", { code, name: "نورة" }, res));
-check("نورة ترجع بنفس الاسم وتستلم مقعدها", rj.ok === true);
+const seat = new Promise<{ ok: boolean; playerId?: string }>((res) => nora2.on("seat", res));
+const rj: { ok: boolean; ask?: boolean } = await new Promise((res) => nora2.emit("room:join", { code, name: "نورة" }, res));
+await waitFor(() => !!views.get("h")?.claims?.length, "host asked");
+host.emit("host:answer", { seat: views.get("h")!.claims![0].seat, yes: true });
+check("نورة ترجع بنفس الاسم بعد موافقة المضيف", !rj.ok && rj.ask === true && (await seat).ok);
 await waitFor(() => views.get("نورة2")?.phase === "assignments", "نورة view restored");
 check("رجعت بنفس المقعد وبياناتها الخاصة", views.get("نورة2")!.you.name === "نورة" && !!views.get("نورة2")!.myTeam);
 
@@ -122,7 +125,7 @@ const attacks: [string, unknown][] = [
   ["host:create", {}], ["host:create", { name: 123 }], ["room:join", { code: "ABCD" }],
   ["room:join", { code: "ABCD", name: null }], ["op:pick", { targetSeat: "خخ" }], ["op:pick", {}],
   ["vote:cast", { targetSeat: 9999 }], ["vote:cast", undefined], ["host:start", undefined],
-  ["room:reconnect", {}],
+  ["room:reconnect", {}], ["room:join", { code: "ABCD", name: "\u200b\u2800" }], ["host:answer", { seat: 0 }], ["host:answer", { seat: 0, yes: true }],
 ];
 for (const [ev, p] of attacks) hostile.emit(ev, p, () => {});
 await new Promise((r) => setTimeout(r, 300));

@@ -89,7 +89,7 @@ class Phone {
 for (const type of ["sudfa", "eteraf"] as const) {
   const r = new Room(new Set(), "P1"); for (let i = 2; i <= 5; i++) r.addPlayer("P" + i);
   r.start(r.hostId); r.phase = "operations"; r.order = [0, 1, 2, 3, 4]; r.game!.players[0].card = { type, chosenId: null };
-  r.opPick(r.seats[0].id, 1); const waiting = r.viewFor(r.hostId).canSkip;
+  r.opPick(r.seats[0].id, 1); if (type === "sudfa") r.opAckBy(r.seats[0].id); const waiting = r.viewFor(r.hostId).canSkip;
   r.seats[1].connected = false; const stuck = r.viewFor(r.hostId).canSkip; r.hostSkip(r.hostId);
   check(`${type === "sudfa" ? "مواجهة" : "نقطة تفتيش"} مع واحد جواله مقفل: المضيف يقدر يتخطّى`, !waiting && stuck === true && r.turn === 1);
 }

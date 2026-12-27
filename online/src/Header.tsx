@@ -95,7 +95,7 @@ function SettingsPanel({ v, onClose }: { v: View; onClose: () => void }) {
       <button className="btn ghost" onClick={() => { const m = !mute; setMuted(m); setMute(m); if (!m) sfx.tick(); }}>
         الصوت: {mute ? "مطفي، اضغط تشغّله" : "شغال، اضغط تطفيه"}
       </button>
-      {v.phase !== "lobby" && (confirm ? (
+      {v.you.isHost && v.phase !== "lobby" && (confirm ? (
         <div className="stack">
           <div className="muted center">متأكد؟ بتعيد اللعبة من الأول بنفس اللاعبين.</div>
           <div className="row">

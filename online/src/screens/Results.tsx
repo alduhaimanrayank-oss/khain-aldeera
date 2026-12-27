@@ -34,22 +34,25 @@ function CoinFlip({ landTeam, finalTeam }: { landTeam: string; finalTeam: string
 export function Results({ v }: { v: View }) {
   const r = v.result!;
   const jailedRow = r.jailedName ? r.rows.find((x) => x.name === r.jailedName) ?? null : null;
+  const jailed = !!jailedRow;
   const isKhain = !!jailedRow && jailedRow.team !== jailedRow.originalTeam; // منقلب
   const [step, setStep] = useState(0);
+  // The effects depend on plain true/false values, never on `jailedRow`: every update from the
+  // server (any phone locking or coming back) builds a new row, and that replayed the whole ceremony.
   useEffect(() => {
-    const deltas = jailedRow ? (isKhain ? CEREMONY.steps.khain : CEREMONY.steps.jailed) : CEREMONY.steps.tie;
+    const deltas = jailed ? (isKhain ? CEREMONY.steps.khain : CEREMONY.steps.jailed) : CEREMONY.steps.tie;
     const timers: ReturnType<typeof setTimeout>[] = [];
     let acc = 0;
     deltas.forEach((d, i) => { acc += d; timers.push(setTimeout(() => setStep(i + 1), acc)); });
     return () => timers.forEach(clearTimeout);
-  }, [jailedRow, isKhain]);
+  }, [jailed, isKhain]);
 
   const liftAt = isKhain ? 5 : 4;
   const bodyVisible = jailedRow ? step >= liftAt + 1 : step >= 1;
   useEffect(() => { // sound beats of the ceremony
-    if (jailedRow && step === 1) sfx.stamp();
-    if (step === (jailedRow ? liftAt + 1 : 1)) (r.winningTeam === "none" ? sfx.burn() : sfx.win());
-  }, [step, jailedRow, liftAt, r.winningTeam]);
+    if (jailed && step === 1) sfx.stamp();
+    if (step === (jailed ? liftAt + 1 : 1)) (r.winningTeam === "none" ? sfx.burn() : sfx.win());
+  }, [step, jailed, liftAt, r.winningTeam]);
   return (
     <div className="screen">
       <Header v={v} />

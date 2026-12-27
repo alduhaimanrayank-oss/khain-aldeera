@@ -193,6 +193,12 @@ body::before {
   background: linear-gradient(180deg, #8a3b2e, #6d2e24); color: #f3e9d8; font-weight: 700; font-size: 14px;
   padding: calc(8px + env(safe-area-inset-top)) 12px 8px; box-shadow: 0 4px 14px #0007; animation: rowIn .25s ease both; }
 
+/* host: another phone asks for a disconnected player's seat */
+.claim-bar { position: fixed; top: calc(8px + env(safe-area-inset-top)); inset-inline: 12px; z-index: 55; max-width: 460px; margin-inline: auto;
+  display: grid; gap: 10px; text-align: center; background: #241910; border: 1px solid var(--sand); border-radius: 14px; padding: 12px;
+  box-shadow: 0 12px 28px #000000aa; animation: slideDown .25s ease both; }
+.claim-bar .btn { flex: 1; }
+
 /* lobby: code + QR + send-the-link. One column on a phone, side by side when there's room */
 .share { display: grid; gap: 12px 24px; justify-items: center; align-items: center; text-align: center;
   grid-template-areas: "code" "qr" "send"; }

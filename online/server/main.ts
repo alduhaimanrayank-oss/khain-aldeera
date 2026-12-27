@@ -4,6 +4,7 @@ import path from "node:path";
 import express from "express";
 import { Server, type Socket } from "socket.io";
 import { Room } from "./room.ts";
+import { cleanName } from "../shared/names.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -32,14 +33,18 @@ setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
     const abandoned = room.emptySince != null && now - room.emptySince > EMPTY_GRACE_MS;
-    if (abandoned || now - room.lastActivity > ROOM_TTL_MS) { rooms.delete(code); console.log(`[sweep] room ${code} ${abandoned ? "abandoned" : "aged out"}`); }
+    if (abandoned || now - room.lastActivity > ROOM_TTL_MS) { closeRoom(room); console.log(`[sweep] room ${code} ${abandoned ? "abandoned" : "aged out"}`); }
   }
 }, Math.min(60 * 1000, EMPTY_GRACE_MS)).unref();
 // at the cap, an empty room gives way to people who are actually here
 function makeSpace() {
   if (rooms.size < MAX_ROOMS) return;
   const oldest = [...rooms.values()].filter((r) => r.emptySince != null).sort((a, b) => a.emptySince! - b.emptySince!)[0];
-  if (oldest) rooms.delete(oldest.code);
+  if (oldest) closeRoom(oldest);
+}
+function closeRoom(room: Room) {
+  rooms.delete(room.code);
+  for (const phone of room.claims.values()) answer(phone, { ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
 }
 
 // ---- input guards: every field crossing the wire is validated before use ----
@@ -56,24 +61,45 @@ function tooFast(socket: { data: { rl?: { t: number; n: number } } }): boolean {
 
 function broadcast(room: Room) {
   room.lastActivity = Date.now();
+  for (const phone of room.staleClaims()) answer(phone, { ok: false, error: "الاسم مأخوذ، اختر اسم ثاني" });
   for (const s of room.seats) {
     if (s.socketId) io.to(s.socketId).emit("view", room.viewFor(s.id));
   }
   // everyone left on purpose → gone now; everyone merely dropped → the sweep decides
-  if (room.seats.length === 0) rooms.delete(room.code);
+  if (room.seats.length === 0) closeRoom(room);
   room.emptySince = room.seats.some((s) => s.connected) ? null : room.emptySince ?? Date.now();
 }
 function roomOf(socket: { data: { code?: string } }) {
   return socket.data.code ? rooms.get(socket.data.code) : undefined;
 }
 // a socket sits in one room: leaving, creating or joining another gives up the old seat
+// (or the seat it was asking for)
 function leaveRoom(socket: Socket) {
+  dropClaim(socket);
   const room = roomOf(socket);
   if (!room) return;
   room.leave(socket.data.playerId);
-  socket.leave(room.code);
   socket.data.code = socket.data.playerId = undefined;
   broadcast(room);
+}
+function takeSeat(room: Room, id: string, socket: Socket) {
+  if (socket.data.playerId !== id) leaveRoom(socket);
+  const other = room.sit(id, socket.id); // the same phone's other tab: it lets go, or both could act as one player
+  const tab = other && io.sockets.sockets.get(other);
+  if (tab) tab.data.code = tab.data.playerId = undefined;
+  socket.data.code = room.code;
+  socket.data.playerId = id;
+}
+
+// ---- another phone asking for a seated player's name (see Room.addPlayer) ----
+function dropClaim(socket: Socket) {
+  const room = rooms.get(socket.data.claim);
+  socket.data.claim = undefined;
+  if (room) { room.dropClaim(socket.id); broadcast(room); }
+}
+function answer(phone: string, r: { ok: boolean; playerId?: string; error?: string }) {
+  const socket = io.sockets.sockets.get(phone);
+  if (socket) { socket.data.claim = undefined; socket.emit("seat", r); }
 }
 
 io.on("connection", (socket) => {
@@ -94,34 +120,39 @@ io.on("connection", (socket) => {
 
   on("host:create", (...args) => {
     const p = (args[0] ?? {}) as { name?: unknown }; const cb = cbOf(args);
-    if (!isStr(p.name)) return;
+    if (!isStr(p.name) || !cleanName(p.name)) return cb?.({ error: "اكتب اسم واضح بحروف أو أرقام" });
     leaveRoom(socket);
     makeSpace();
     if (rooms.size >= MAX_ROOMS) return cb?.({ error: "الخوادم ممتلئة، جرّب بعد شوي" });
     const room = new Room(codes(), p.name);
     rooms.set(room.code, room);
-    room.seats[0].socketId = socket.id;
-    socket.data.code = room.code;
-    socket.data.playerId = room.hostId;
-    socket.join(room.code);
+    takeSeat(room, room.hostId, socket);
     cb?.({ code: room.code, playerId: room.hostId });
     broadcast(room);
   });
 
   on("room:join", (...args) => {
-    const p = (args[0] ?? {}) as { code?: unknown; name?: unknown }; const cb = cbOf(args);
+    const p = (args[0] ?? {}) as { code?: unknown; name?: unknown; key?: unknown }; const cb = cbOf(args);
     if (!isStr(p.code, 8) || !isStr(p.name)) return cb?.({ ok: false, error: "بيانات غير صحيحة" });
     const room = rooms.get(p.code.toUpperCase().trim());
     if (!room) return cb?.({ ok: false, error: "ما فيه غرفة بهذا الكود" });
-    const r = room.addPlayer(p.name);
-    if (!r.ok) return cb?.({ ok: false, error: r.error });
-    if (socket.data.playerId !== r.id) leaveRoom(socket);
-    const seat = room.seatOf(r.id!);
-    room.seats[seat].socketId = socket.id;
-    socket.data.code = room.code;
-    socket.data.playerId = r.id;
-    socket.join(room.code);
-    cb?.({ ok: true, playerId: r.id });
+    dropClaim(socket);
+    const r = room.addPlayer(p.name, socket.id, isStr(p.key) ? p.key : undefined);
+    if (r.ask) { leaveRoom(socket); socket.data.claim = room.code; }
+    else if (!r.id) return cb?.({ ok: false, error: r.error });
+    else takeSeat(room, r.id, socket);
+    cb?.({ ok: !r.ask, ask: r.ask, playerId: r.id });
+    broadcast(room);
+  });
+
+  on("host:answer", (...args) => {
+    const p = (args[0] ?? {}) as { seat?: unknown; yes?: unknown };
+    if (!isSeat(p.seat) || typeof p.yes !== "boolean") return;
+    const room = roomOf(socket); if (!room) return;
+    const claim = room.answerClaim(socket.data.playerId, p.seat, p.yes);
+    const phone = claim && io.sockets.sockets.get(claim.phone);
+    if (phone && claim.id) takeSeat(room, claim.id, phone);
+    if (phone) answer(phone.id, claim.id ? { ok: true, playerId: claim.id } : { ok: false, error: "المضيف ما وافق. إذا إنت شخص ثاني، اختر اسم مختلف." });
     broadcast(room);
   });
 
@@ -129,10 +160,9 @@ io.on("connection", (socket) => {
     const p = (args[0] ?? {}) as { code?: unknown; playerId?: unknown }; const cb = cbOf(args);
     if (!isStr(p.code, 8) || !isStr(p.playerId, 64)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
     const room = rooms.get(p.code.toUpperCase().trim());
-    if (!room || !room.reconnect(p.playerId, socket.id)) return cb?.({ ok: false, error: "ما قدرنا نرجّعك" });
-    socket.data.code = room.code;
-    socket.data.playerId = p.playerId;
-    socket.join(room.code);
+    if (!room) return cb?.({ ok: false, error: "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني." });
+    if (room.seatOf(p.playerId) < 0) return cb?.({ ok: false, moved: true, error: "مقعدك ما عاد عندك: يا إن المضيف شالك، أو دخلت من جوال ثاني." });
+    takeSeat(room, p.playerId, socket);
     cb?.({ ok: true });
     broadcast(room);
   });
@@ -186,13 +216,14 @@ io.on("connection", (socket) => {
     if (kickedSid) {
       io.to(kickedSid).emit("kicked");
       const ks = io.sockets.sockets.get(kickedSid);
-      if (ks) { ks.leave(r.code); ks.data.code = undefined; ks.data.playerId = undefined; }
+      if (ks) ks.data.code = ks.data.playerId = undefined;
     }
     broadcast(r);
   });
 
   socket.on("disconnect", () => {
     try {
+      dropClaim(socket);
       const room = roomOf(socket);
       if (room) { room.disconnect(socket.id); broadcast(room); }
     } catch (e) { console.error("[disconnect]", e); }

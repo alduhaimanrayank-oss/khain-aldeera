@@ -12,31 +12,33 @@ const URL =
 export const socket = io(URL, { transports: ["websocket"], reconnectionDelay: 400, reconnectionDelayMax: 2000 });
 
 // ---- my seat ---------------------------------------------------------------
-// Remembered per TAB, so several people can share one computer (a tab each). A
-// phone is one player, so there it outlives the tab: re-opening the invite from
-// WhatsApp puts you back in your own seat instead of asking for a new name.
-interface Me { code: string; playerId: string }
+// The key to my seat (playerId). Remembered per TAB, so several people can share one
+// computer (a tab each). A phone is one player, so there it outlives the tab: re-opening
+// the invite from WhatsApp puts you back in your own seat instead of asking for a new name.
+interface Me { code: string; playerId: string; left?: boolean } // left: I pressed «خروج», so don't walk back in by yourself
 const KEY = "khain";
 const stores = (): Storage[] => { try { return isTouch() ? [sessionStorage, localStorage] : [sessionStorage]; } catch { return []; } };
-function recall(): Me | null {
-  const invite = inviteCode(); // opened for a DIFFERENT room → the invite wins
+function stored(fits: (m: Me) => boolean): Me | null {
   for (const s of stores()) {
     try {
       const m = JSON.parse(s.getItem(KEY) || "null") as Me | null;
-      if (m?.code && m.playerId && (!invite || invite === m.code)) return m;
+      if (m?.code && m.playerId && fits(m)) return m;
     } catch { /* unreadable entry */ }
   }
   return null;
 }
+function store(m: Me | null) {
+  for (const s of stores()) { try { m ? s.setItem(KEY, JSON.stringify(m)) : s.removeItem(KEY); } catch { /* storage blocked */ } }
+}
+function recall(): Me | null {
+  const invite = inviteCode(); // opened for a DIFFERENT room → the invite wins
+  return stored((m) => !m.left && (!invite || invite === m.code));
+}
 function remember(code: string, playerId: string) {
-  me = { code, playerId };
-  for (const s of stores()) { try { s.setItem(KEY, JSON.stringify(me)); } catch { /* storage blocked */ } }
+  me = { code, playerId }; store(me);
   if (location.search) history.replaceState(null, "", location.pathname); // the invite is used up
 }
-function forget() {
-  me = null; lastView = null;
-  for (const s of stores()) s.removeItem(KEY);
-}
+function forget(keep: Me | null = null) { me = null; lastView = null; store(keep); }
 
 let me = recall();
 let lastView: View | null = null;
@@ -52,9 +54,9 @@ export const takeNotice = () => { const n = notice; notice = ""; return n; };
 function rejoin() {
   const who = me;
   if (!who) return;
-  socket.emit("room:reconnect", who, (r: { ok: boolean }) => {
+  socket.emit("room:reconnect", who, (r: { ok: boolean; moved?: boolean; error?: string }) => {
     if (r.ok || me !== who) return;
-    if (lastView) notice = "الغرفة انتهت. أنشئ غرفة جديدة أو ادخل بكود ثاني.";
+    if (lastView || r.moved) notice = r.error ?? "";
     forget(); fire();
   });
 }
@@ -65,31 +67,54 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 socket.on("view", (v: View) => { if (me) { lastView = v; fire(); } }); // ignore a room I've left
 socket.on("kicked", () => { notice = "طردك المضيف من الغرفة."; forget(); fire(); });
-socket.on("connect", () => { connected = true; fire(); });
+socket.on("connect", () => { connected = true; knock(); fire(); });
 socket.on("disconnect", () => { connected = false; rejoin(); fire(); });
 
-export function leave() { socket.emit("room:leave"); forget(); fire(); }
+// ---- getting into a room ------------------------------------------------------
+// One request at a time. It waits here until the server can be reached, and goes out
+// again if the line drops before the answer, so a tap on «ادخل» is never lost.
+// "asking" = my name is seated from another phone, and the host was asked about me.
+interface Entry { state: "idle" | "sending" | "asking"; error: string }
+interface Reply { ok?: boolean; code?: string; playerId?: string; ask?: boolean; error?: string }
+let entry: Entry = { state: "idle", error: "" };
+let want: { ev: "host:create" | "room:join"; p: { name: string; code?: string; key?: string } } | null = null;
+function enter(w: NonNullable<typeof want>) { want = w; entry = { state: "sending", error: "" }; knock(); fire(); }
+function knock() {
+  const w = want;
+  if (w && socket.connected) socket.emit(w.ev, w.p, (r: Reply) => { if (want === w) answered(w.p.code, r); });
+}
+function answered(code: string | undefined, r: Reply) {
+  if (r.ask) entry = { state: "asking", error: "" };
+  else {
+    want = null;
+    if (r.playerId) remember((r.code ?? code)!, r.playerId);
+    entry = { state: "idle", error: r.playerId ? "" : r.error || "ما ضبطت، جرّب مرة ثانية" };
+  }
+  fire();
+}
+socket.on("seat", (r: Reply) => { if (want) answered(want.p.code, r); });
+
+export const createRoom = (name: string) => enter({ ev: "host:create", p: { name } });
+export function joinRoom(typed: string, name: string) {
+  const code = typed.toUpperCase().trim();
+  enter({ ev: "room:join", p: { code, name, key: stored((m) => m.code === code)?.playerId } });
+}
+export function cancelEntry() {
+  want = null; entry = { state: "idle", error: "" };
+  if (socket.connected) socket.emit("room:leave"); // withdraws the claim
+  fire();
+}
+/** «خروج». The key stays on this phone, so whoever left by mistake walks back in without asking anyone. */
+export function leave() { socket.emit("room:leave"); forget(me && { ...me, left: true }); fire(); }
 
 export function useView() {
   const [, setN] = useState(0);
   useEffect(() => { const f = () => setN((n) => n + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
-  return { view: lastView, connected };
-}
-
-export function createRoom(name: string, onError: (msg: string) => void) {
-  socket.emit("host:create", { name }, (r: { code?: string; playerId?: string; error?: string }) => {
-    if (r.code && r.playerId) remember(r.code, r.playerId); else onError(r.error || "خطأ");
-  });
-}
-export function joinRoom(code: string, name: string, cb: (r: { ok: boolean; error?: string }) => void) {
-  socket.emit("room:join", { code: code.toUpperCase().trim(), name }, (r: { ok: boolean; playerId?: string; error?: string }) => {
-    if (r.ok && r.playerId) remember(code.toUpperCase().trim(), r.playerId);
-    cb(r);
-  });
+  return { view: lastView, connected, entry, seated: !!me };
 }
 // typed against the protocol: a mistyped event name or wrong payload shape is a
 // COMPILE error, not a silent no-op. (Covers the fire-and-forget events; the
-// three ack-based ones go through createRoom/joinRoom/reconnect above.)
+// three that get an answer go through createRoom/joinRoom/rejoin above.)
 export function emit<E extends keyof C2S>(ev: E, payload?: Parameters<C2S[E]>[0]): void {
   socket.emit(ev, payload);
 }

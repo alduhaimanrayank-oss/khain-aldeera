@@ -33,11 +33,14 @@ export interface ResultsView {
 
 export interface View {
   phase: RoomPhase;
+  round: number; // counts the deals: screens restart when it changes
   code: string;
   minPlayers: number;
   maxPlayers: number;
   you: { seat: number; name: string; isHost: boolean };
   players: PublicPlayer[];
+  // host only: other phones asking to take over a disconnected player's seat
+  claims?: { seat: number; name: string }[];
 
   // lobby + council: how many عملاء are at the table (public — everyone reasons with it)
   agentCount?: number;
@@ -80,9 +83,12 @@ export interface View {
 // client → server
 export interface C2S {
   "host:create": (p: { name: string }, cb: (r: { code?: string; playerId?: string; error?: string }) => void) => void;
-  "room:join": (p: { code: string; name: string }, cb: (r: { ok: boolean; playerId?: string; error?: string }) => void) => void;
-  "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
-  "room:leave": () => void; // «خروج» — give up my seat (lobby) / mark me gone (mid-game)
+  // key: the seat this phone already had in the room, if any. ask: that name is seated from another phone,
+  // so the host was asked — the answer arrives as «seat»
+  "room:join": (p: { code: string; name: string; key?: string }, cb: (r: { ok: boolean; playerId?: string; ask?: boolean; error?: string }) => void) => void;
+  "room:reconnect": (p: { code: string; playerId: string }, cb: (r: { ok: boolean; moved?: boolean; error?: string }) => void) => void; // moved: the room is on, but not my seat
+  "room:leave": () => void; // «خروج» — give up my seat (lobby) / out from the next deal (mid-game); also withdraws a claim
+  "host:answer": (p: { seat: number; yes: boolean }) => void; // may that other phone take the seat?
   "host:setAgents": (p: { count: number }) => void; // lobby only: how many عملاء (1–3)
   "host:start": () => void;
   "assign:ready": () => void; // continued past my assignment (simultaneous)
@@ -96,13 +102,14 @@ export interface C2S {
   "host:showResults": () => void; // host reveals the result once all votes are in
   "host:playAgain": () => void;
   "host:toLobby": () => void;
-  "host:skip": () => void; // host force-advances past a disconnected/stuck player
+  "host:skip": () => void; // host force-advances past a disconnected player
   "host:kick": (p: { targetSeat: number }) => void; // host removes a player (lobby only)
-  "room:restart": () => void; // anyone — re-deal same players mid-game
+  "room:restart": () => void; // host only — re-deal same players mid-game
 }
 
 // server → client
 export interface S2C {
   view: (v: View) => void;
   kicked: () => void; // the host removed you from the room
+  seat: (r: { ok: boolean; playerId?: string; error?: string }) => void; // the host answered your claim
 }

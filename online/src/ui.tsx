@@ -17,6 +17,21 @@ export function SkipButton({ v }: { v: View }) {
   return <button className="btn ghost sm skip-btn" onClick={() => emit("host:skip")}>⤼ {label}</button>;
 }
 
+// host only: another phone typed a disconnected player's name. A seat shows its owner's
+// secret team, so the host looks up, sees who is asking, and answers.
+export function ClaimBar({ seat, name }: { seat: number; name: string }) {
+  const answer = (yes: boolean) => emit("host:answer", { seat, yes });
+  return (
+    <div className="claim-bar" role="alert">
+      <div><b>{name}</b> يبي يدخل من جوال ثاني. تأكد إنه هو، لأنه بيشوف فريقه.</div>
+      <div className="row">
+        <button className="btn sm" onClick={() => answer(true)}>هو، دخّله</button>
+        <button className="btn ghost sm" onClick={() => answer(false)}>لا</button>
+      </div>
+    </div>
+  );
+}
+
 // Close a popup on any click outside `ref`. Replaces a rendered full-screen
 // backdrop — which, portalled to <body>, painted OVER menus trapped inside a
 // backdrop-filter card (the phones-only «can't tap the menu» bug).

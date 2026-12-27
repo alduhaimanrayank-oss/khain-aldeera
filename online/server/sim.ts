@@ -22,8 +22,8 @@ function runGame(opts: { restartOnce?: boolean } = {}): Promise<ResultsView> {
       s.on("view", (v: View) => {
         const seat = v.you.seat;
         if (v.phase === "assignments") {
-          // a non-host restarts once, mid-flow, to exercise re-deal
-          if (opts.restartOnce && !restarted && !v.you.isHost && seat === 1) { restarted = true; s.emit("room:restart"); return; }
+          // the host restarts once, mid-flow, to exercise re-deal
+          if (opts.restartOnce && !restarted && v.you.isHost) { restarted = true; s.emit("room:restart"); return; }
           if (acted !== "assignments" + v.code + restarted) { acted = "assignments" + v.code + restarted; s.emit("assign:ready"); }
         }
         if (v.phase === "opsIntro" && v.you.isHost) s.emit("host:startOperations");
